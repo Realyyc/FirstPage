@@ -1,0 +1,6 @@
+# 本机配置：含绝对路径的笔记来源，不要提交
+*.json
+!sources.example.json
+
+# macOS
+.DS_Store

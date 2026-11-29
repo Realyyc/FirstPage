@@ -8,18 +8,36 @@ build_tech.py —— 把 Markdown 笔记批量转换成「技术分享」文章�
   现在笔记目录就是唯一数据源，改完笔记跑一条命令，页面和列表全部重生成。
 
 用法：
-    python3 scripts/build_tech.py             # 生成 / 更新
+    python3 scripts/build_tech.py             # 读 sources.json 生成 / 更新
+    python3 scripts/build_tech.py -s 别的.json  # 指定配置文件
     python3 scripts/build_tech.py --dry-run   # 只打印会做哪些事，不写文件
-    python3 scripts/build_tech.py --src 某目录 # 临时只处理指定目录（可多次指定）
+    python3 scripts/build_tech.py --src 某目录 # 临时只处理指定目录（覆盖配置）
+
+笔记来源的配置：
+    全部写在 sources.json 里（默认读仓库根目录），该文件被 .gitignore 忽略，
+    所以本机的绝对路径不会进仓库。格式见同目录的 sources.example.json：
+
+        {
+          "sources": [
+            {"root": "/绝对路径/Web", "category": null, "prefix": ""},
+            {"root": "/绝对路径/Understanding Deep Learning", "category": "深度学习", "prefix": "dl-"},
+            {"root": "/绝对路径/Real_Analysis", "category": "数学", "prefix": "math-", "pdf": true, "title": "Real Analysis"},
+            {"root": "/绝对路径/note/git.md", "category": "其他", "prefix": ""}
+          ],
+          "hero_pool": ["images/opt/wolf-banner.jpg", "images/opt/tiger-banner.jpg"],
+          "latest_on_home": 4
+        }
+
+    root 可以是目录，也可以直接指向单个 .md；相对路径按 JSON 文件所在目录解析。
+    category 为 null 表示「用子目录名做分类」；prefix 用来避免不同目录的 slug 撞车。
 
 新增文章：
-    把 .md 丢进下面 SOURCES 里任何一个目录即可，再跑一次脚本；
-    SOURCES 的 root 也可以直接指向单个 .md（例：note/git.md）。
+    把 .md 丢进配置里任何一个目录即可，再跑一次脚本。
     发布日期取文件的创建时间（macOS 的 st_birthtime）。
 
 详情页顶部大图：
-    在对应的源配置里加 "image": "images/xxx.jpg"（相对站点根目录）即可固定；
-    不写则按 slug 稳定地从 HERO_POOL 里挑一张——看起来是随机的，
+    在某条 source 里加 "image": "images/xxx.jpg"（相对站点根目录）即可固定；
+    不写则按 slug 稳定地从 hero_pool 里挑一张——看起来是随机的，
     但同一篇文章重复构建永远挑同一张，不会让 git diff 反复抖动。
 
 生成物：
@@ -78,6 +96,7 @@ from __future__ import annotations
 
 import argparse
 import html as htmllib
+import json
 import random
 import re
 import shutil
@@ -88,29 +107,20 @@ from string import Template
 
 # ============================ 配置 ============================
 
-NOTE_ROOT = Path("/Users/david/Library/CloudStorage/OneDrive-共享的库-onedrive/note")
 SITE = Path(__file__).resolve().parent.parent
 OUT = SITE / "tech"
 
-# 笔记来源：category=None 表示「用子目录名做分类」，否则用这里指定的名称；
-# prefix 用来避免不同目录的 slug 撞车（会体现在 URL 上）。
-SOURCES = [
-    {"root": NOTE_ROOT / "Web", "category": None, "prefix": ""},
-    {"root": NOTE_ROOT / "Understanding Deep Learning", "category": "深度学习", "prefix": "dl-"},
-    # pdf=True：不转内容，只生成「标题 + PDF 下载」页（页数多、公式多的讲义）
-    {"root": NOTE_ROOT / "Real_Analysis", "category": "数学", "prefix": "math-", "pdf": True, "title": "Real Analysis"},
-    {"root": NOTE_ROOT / "Real_Analysis2", "category": "数学", "prefix": "math-", "pdf": True, "title": "Real Analysis 2"},
-    {"root": NOTE_ROOT / "Differential_Geometry", "category": "数学", "prefix": "math-", "pdf": True, "title": "Differential Geometry"},
-    # 单文件也可以作为源（root 直接指向 .md）
-    # 想固定详情页顶部大图：在这条配置里加 "image": "images/opt/wolf-banner.jpg"
-    {"root": NOTE_ROOT / "git.md", "category": "其他", "prefix": ""},
-]
+# 笔记来源写在一个 JSON 里（默认读仓库根目录的 sources.json）。
+# 这个文件已被 .gitignore 忽略，所以本机的绝对路径不会进仓库。
+DEFAULT_SOURCES_FILE = SITE / "sources.json"
+EXAMPLE_SOURCES_FILE = SITE / "sources.example.json"
 
-# 详情页顶部大图的候选（没在源里用 "image" 指定时，按 slug 稳定地随机选一张）
+# 下面两个只是 sources.json 里没写时的兵底值
 HERO_POOL = [
     "images/opt/wolf-banner.jpg",
     "images/opt/tiger-banner.jpg",
 ]
+LATEST_ON_HOME = 4
 
 # 含公式的页面才引入；想把 KaTeX 放到本地，把下面三个 URL 换成 ./katex/... 即可
 KATEX_HEAD = """    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
@@ -120,9 +130,6 @@ KATEX_HEAD = """    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ka
 
 # 分组展示顺序（不在这里的分类会跟到最后）
 GROUP_ORDER = ["深度学习", "数学", "HTML", "CSS", "JS", "其他"]
-
-# 首页展示几篇
-LATEST_ON_HOME = 4
 
 # 生成区块的标记，HTML 里已预埋，不要删
 START = "<!-- ARTICLES:START 由 scripts/build_tech.py 生成，请勿手改 -->"
@@ -641,9 +648,60 @@ def pdf_article(cfg: dict, warnings: list[str]) -> dict | None:
     }
 
 
-def hero_html(a: dict) -> str:
+def load_config(path: Path) -> dict:
+    """读取笔记配置 JSON
+
+    格式（也支持顶层直接就是一个数组）：
+        {
+          "sources": [
+            {"root": "/路径/Web", "category": null, "prefix": ""},
+            {"root": "/路径/某讲义", "category": "数学", "pdf": true, "title": "…"}
+          ],
+          "hero_pool": ["images/opt/wolf-banner.jpg"],
+          "latest_on_home": 4
+        }
+    root 里的相对路径按「JSON 文件所在目录」解析。
+    """
+    if not path.exists():
+        raise SystemExit(
+            f"✗ 找不到笔记配置：{path}\n"
+            f"  把 {EXAMPLE_SOURCES_FILE.name} 复制成 {path.name}，改成你本机的路径即可\n"
+            f"  （{path.name} 已被 .gitignore 忽略，不会提交上去）"
+        )
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"✗ {path} 不是合法 JSON：{exc}") from exc
+
+    if isinstance(data, list):
+        data = {"sources": data}
+    if not isinstance(data, dict) or not isinstance(data.get("sources"), list):
+        raise SystemExit(f"✗ {path} 里需要一个 sources 数组")
+
+    base = path.resolve().parent
+    sources: list[dict] = []
+    for i, item in enumerate(data["sources"], 1):
+        if not isinstance(item, dict) or "root" not in item:
+            raise SystemExit(f"✗ {path} 第 {i} 条 source 缺少 root")
+        cfg = dict(item)
+        root = Path(str(cfg["root"])).expanduser()
+        cfg["root"] = root if root.is_absolute() else (base / root).resolve()
+        sources.append(cfg)
+
+    pool = data.get("hero_pool") or HERO_POOL
+    if not isinstance(pool, list) or not pool:
+        raise SystemExit(f"✗ {path} 的 hero_pool 必须是非空数组")
+
+    return {
+        "sources": sources,
+        "hero_pool": [str(p) for p in pool],
+        "latest_on_home": int(data.get("latest_on_home", LATEST_ON_HOME)),
+    }
+
+
+def hero_html(a: dict, pool: list[str]) -> str:
     """详情页顶部大图。路径从站点根目录算（如 images/opt/wolf-banner.jpg）"""
-    path = a.get("image") or random.Random(a["slug"]).choice(HERO_POOL)
+    path = a.get("image") or random.Random(a["slug"]).choice(pool)
     if not re.match(r"^https?:", path):
         clean = path.replace("\\", "/").lstrip("/")
         if clean.startswith("./"):
@@ -665,7 +723,7 @@ def drop_duplicate_title(md: str, title: str) -> str:
     return md
 
 
-def build(sources: list[dict], dry_run: bool) -> int:
+def build(sources: list[dict], hero_pool: list[str], latest_on_home: int, dry_run: bool) -> int:
     articles: list[dict] = []
     warnings: list[str] = []
 
@@ -741,7 +799,7 @@ def build(sources: list[dict], dry_run: bool) -> int:
                 Template(PAGE).substitute(
                     title=_esc(a["title"]),
                     slug=a["slug"],
-                    hero=hero_html(a),
+                    hero=hero_html(a, hero_pool),
                     date=a["date"],
                     category=_esc(a["category"]),
                     excerpt=_esc(a["excerpt"]),
@@ -785,7 +843,7 @@ def build(sources: list[dict], dry_run: bool) -> int:
 
     # 列表：技术分享页按分类分组，首页取最新 N 篇（不分组的流水账）
     tech_body = render_grouped(all_articles, "./")
-    home_body = "\n\n".join(card(a, "./tech/") for a in all_articles[:LATEST_ON_HOME])
+    home_body = "\n\n".join(card(a, "./tech/") for a in all_articles[:latest_on_home])
 
     changed_tech = replace_block(OUT / "index.html", tech_body, dry_run)
     changed_home = replace_block(SITE / "index.html", home_body, dry_run)
@@ -807,15 +865,27 @@ def build(sources: list[dict], dry_run: bool) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="把 Markdown 笔记转换成技术分享文章")
-    ap.add_argument("--src", type=Path, action="append", help="只处理指定目录（可多次指定）")
+    ap.add_argument(
+        "-s",
+        "--sources",
+        "--sorces",
+        type=Path,
+        help=f"笔记配置 JSON（默认 {DEFAULT_SOURCES_FILE.name}）",
+    )
+    ap.add_argument("--src", type=Path, action="append", help="临时只处理指定目录（可多次指定，覆盖配置文件）")
     ap.add_argument("--dry-run", action="store_true", help="只打印，不写文件")
     args = ap.parse_args()
-    sources = (
-        [{"root": p, "category": None, "prefix": ""} for p in args.src]
-        if args.src
-        else SOURCES
-    )
-    return build(sources, args.dry_run)
+
+    if args.src:
+        sources = [{"root": p.expanduser().resolve(), "category": None, "prefix": ""} for p in args.src]
+        hero_pool, latest_on_home = HERO_POOL, LATEST_ON_HOME
+    else:
+        conf = load_config(args.sources.expanduser() if args.sources else DEFAULT_SOURCES_FILE)
+        sources = conf["sources"]
+        hero_pool = conf["hero_pool"]
+        latest_on_home = conf["latest_on_home"]
+
+    return build(sources, hero_pool, latest_on_home, args.dry_run)
 
 
 if __name__ == "__main__":

@@ -130,7 +130,7 @@
             <p>两个Q模型$q, q'$, (实则是三层$MLP: \R^{d_s}\rightarrow \R^{d_a}, q(s_t,a_t)=(MLP(s_t))_t$) 参数分别是$\phi, \psi$, 其中$\phi$用梯度向后传播更新, $\psi$用一种另类的方法更新, $MLP$输出的动作是离散的(一个向量, 下标是动作, 值是概率)</p>
             <div class="math-display">$$L[\phi] = \| q(s_t, a_t) - (\gamma \cdot \max_{a} q'(s_{t+1}, a)+r)  \|_1\\
             \psi \leftarrow (1-\tau) \psi + \tau \phi$$</div>
-            <p>where $ a_t= \arg \max_a q(s_t,a)$, $s_{t+1}= Environment(s_t,a_t)$, 实验中默认参数是$\gamma = 0.99, \tau = 0.005$</p>
+            <p>where $a_t= \arg \max_a q(s_t,a)$, $s_{t+1}= Environment(s_t,a_t)$, 实验中默认参数是$\gamma = 0.99, \tau = 0.005$</p>
             <h3>4.1.Application: ATARI game</h3>
             <p>​    <strong>映射</strong> 直接输出当前状态下所有action的q</p>
             <img src="image-20250725132522750.png" alt="image-20250725132522750" style="zoom:50%;" loading="lazy" decoding="async">
