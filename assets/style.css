@@ -438,6 +438,12 @@ header {
     transform-origin: 50% 50% calc(var(--icon-depth) * -0.5);
     transform: rotateX(0deg);
     will-change: transform;
+    /* 从标志上开始的触控拖动交给 3D 旋转，不触发页面滚动 */
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
 }
 
 .nerv-icon,

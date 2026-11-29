@@ -214,7 +214,7 @@
                         <div class="nerv-scene">
                             <div class="nerv-3d">
                                 <!-- 立体厚度层由页面底部脚本生成 -->
-                                <img class="nerv-icon" src="../images/opt/nerv-logo-360-v2.png" alt="NERV 标志" width="314" height="360" decoding="async">
+                                <img class="nerv-icon" src="../images/opt/nerv-logo-360-v2.png" alt="NERV 标志" width="314" height="360" decoding="async" draggable="false">
                             </div>
                         </div>
                     </div>
@@ -285,6 +285,7 @@
             let lastX = 0, lastY = 0, lastTime = 0;
             let hasLast = false;
             let hovering = false;
+            let touchActive = false;
             let rafId = 0, lastFrame = 0;
 
             const render = () => {
@@ -344,8 +345,21 @@
                 if (e.pointerType !== 'touch') hovering = true;
             });
 
+            // 触控：手指从标志上按下才开始拖拽旋转（触控从标志外开始则正常滚动页面）
+            area.addEventListener('pointerdown', e => {
+                if (e.pointerType !== 'touch' || !e.isPrimary) return;
+                touchActive = false;
+                if (!scene.contains(e.target)) return;
+                touchActive = true;
+                hovering = true;
+                hasLast = true;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                lastTime = e.timeStamp;
+            });
+
             area.addEventListener('pointermove', e => {
-                if (e.pointerType === 'touch') return;
+                if (e.pointerType === 'touch' && (!touchActive || !e.isPrimary)) return;
                 hovering = true;
                 if (!hasLast) {
                     lastX = e.clientX;
@@ -370,11 +384,22 @@
                 startSpin();
             });
 
-            area.addEventListener('pointerleave', () => {
+            area.addEventListener('pointerleave', e => {
+                if (e.pointerType === 'touch') return;
                 hasLast = false;
                 hovering = false;
                 startSpin();
             });
+
+            const endTouch = e => {
+                if (e.pointerType !== 'touch' || !e.isPrimary || !touchActive) return;
+                touchActive = false;
+                hasLast = false;
+                hovering = false;
+                startSpin();
+            };
+            window.addEventListener('pointerup', endTouch);
+            window.addEventListener('pointercancel', endTouch);
 
             render();
         })();
