@@ -8,25 +8,6 @@
     <link rel="stylesheet" href="../assets/style.css">
     <!-- 用户离开页面时改变页面标题 -->
     <script>var normal_title = document.title; document.addEventListener('visibilitychange', function(){if(document.visibilityState=='hidden'){normal_title=document.title;document.title='yyc\'s blog qwq...';}else{document.title=normal_title;}});</script>
-    <!-- 移动墨镜 -->
-    <script>
-      document.addEventListener('DOMContentLoaded', function() {
-        const image = document.getElementById("topImage");
-        let isMoved = false;
-
-        image.addEventListener('click', function() {
-            if (isMoved) {
-                // 返回原位
-                image.classList.remove('moved');
-                isMoved = false;
-            } else {
-                // 移动到新的位置
-                image.classList.add('moved');
-                isMoved = true;
-            }
-        })
-      })
-    </script>
     <!-- 爪印点击特效 -->
     <script>
         !(function (e, t, a) {
@@ -228,14 +209,15 @@
                 </div>
                 
                 <div class="about-image">
-                    <!-- 个人照片 -->
-                    
-                        <!-- <span style="color: #999;">个人照片</span> -->
-                        <div class="image-container">
-                            <img src="../images/opt/avatar-300.png" alt="作者头像" class="bottom-image" id="bottomImage" width="300" height="266" decoding="async"/>
-                            <img src="../images/glass.png" alt="墨镜" class="top-image" id="topImage"/>
+                    <!-- 3D NERV 标志（鼠标移动的方向和速度驱动旋转） -->
+                    <div class="nerv-avatar">
+                        <div class="nerv-scene">
+                            <div class="nerv-3d">
+                                <!-- 立体厚度层由页面底部脚本生成 -->
+                                <img class="nerv-icon" src="../images/opt/nerv-logo-360-v2.png" alt="NERV 标志" width="314" height="360" decoding="async">
+                            </div>
                         </div>
-                    
+                    </div>
                 </div>
             </div>
         </section>
@@ -260,6 +242,141 @@
             const y = new Date().getFullYear();
             const el = document.getElementById('year');
             if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script>
+        // 3D NERV 标志：生成厚度层，并用鼠标移动的方向与速度驱动旋转
+        (function(){
+            const scene = document.querySelector('.nerv-3d');
+            if (!scene) return;
+
+            const front = scene.querySelector('.nerv-icon');
+            const depth = parseFloat(getComputedStyle(scene).getPropertyValue('--icon-depth')) || 20;
+            const perspective = parseFloat(getComputedStyle(scene.parentElement).perspective) || 900;
+            // 抵消透视缩放，让每一层在正面视角下与正面图案严格对齐
+            const scaleAt = d => (perspective + d) / perspective;
+
+            // 沿 Z 轴叠加标志轮廓，叠出立体厚度
+            const COUNT = 80;
+            for (let i = COUNT - 1; i >= 1; i--) {
+                const ratio = i / COUNT;
+                const d = depth * ratio;
+                const layer = document.createElement('div');
+                layer.className = 'nerv-layer';
+                layer.style.transform = `translateZ(${-d.toFixed(2)}px) scale(${scaleAt(d).toFixed(5)})`;
+                layer.style.backgroundColor = `hsl(3, 82%, ${(32 + 18 * (1 - ratio)).toFixed(1)}%)`;
+                scene.insertBefore(layer, front);
+            }
+
+            const area = scene.closest('.nerv-avatar');
+            if (!area || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+            const REST_X = 0;          // 静止时正对屏幕
+            const MAX_TILT = 45;       // 上下倾斜上限，避免整个翻过去
+            const PIXEL_TO_DEG = 0.8;  // 鼠标每移动 1px 对应的旋转角度
+            const MAX_SPEED = 900;     // deg/s
+            const DAMPING = 6;         // 松手后的惯性衰减
+
+            let rotX = REST_X;
+            let rotY = 0;
+            let velX = 0;
+            let velY = 0;
+            let lastX = 0, lastY = 0, lastTime = 0;
+            let hasLast = false;
+            let hovering = false;
+            let rafId = 0, lastFrame = 0;
+
+            const render = () => {
+                scene.style.transform = `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`;
+                // 正对屏幕时不显示厚度层，避免细节边缘被叠出毛边
+                const faceOn = Math.abs(rotX - REST_X) < 0.2 &&
+                    Math.abs(Math.sin(rotY * Math.PI / 180)) < 0.02;
+                scene.classList.toggle('is-face-on', faceOn);
+            };
+
+            const tick = now => {
+                const dt = Math.min(64, now - lastFrame) / 1000;
+                lastFrame = now;
+                rotY += velY * dt;
+                rotX += velX * dt;
+                let targetY = null;
+                if (!hovering) {
+                    // 鼠标移开后，上下倾斜缓缓回正
+                    velX = 0;
+                    rotX += (REST_X - rotX) * Math.min(1, 10 * dt);
+                    if (Math.abs(rotX - REST_X) < 0.05) rotX = REST_X;
+
+                    // 惯性快停时转回最近的正面，避免停在侧面或斜角
+                    if (Math.abs(velY) < 30) {
+                        velY = 0;
+                        targetY = Math.round(rotY / 360) * 360;
+                        rotY += (targetY - rotY) * Math.min(1, 6 * dt);
+                        if (Math.abs(targetY - rotY) < 0.05) rotY = targetY;
+                    }
+                }
+                if (rotX > MAX_TILT) { rotX = MAX_TILT; velX = 0; }
+                if (rotX < -MAX_TILT) { rotX = -MAX_TILT; velX = 0; }
+                const decay = Math.exp(-DAMPING * dt);
+                velX *= decay;
+                velY *= decay;
+                render();
+                const settling = !hovering && (
+                    Math.abs(rotX - REST_X) > 0.05 ||
+                    (targetY !== null && Math.abs(rotY - targetY) > 0.05)
+                );
+                if (Math.abs(velX) < 1 && Math.abs(velY) < 1 && !settling) {
+                    velX = velY = 0;
+                    rafId = 0;
+                    return;
+                }
+                rafId = requestAnimationFrame(tick);
+            };
+
+            const startSpin = () => {
+                if (!rafId) {
+                    lastFrame = performance.now();
+                    rafId = requestAnimationFrame(tick);
+                }
+            };
+
+            area.addEventListener('pointerenter', e => {
+                if (e.pointerType !== 'touch') hovering = true;
+            });
+
+            area.addEventListener('pointermove', e => {
+                if (e.pointerType === 'touch') return;
+                hovering = true;
+                if (!hasLast) {
+                    lastX = e.clientX;
+                    lastY = e.clientY;
+                    lastTime = e.timeStamp;
+                    hasLast = true;
+                    return;
+                }
+                const dx = e.clientX - lastX;
+                const dy = e.clientY - lastY;
+                const dt = Math.max(8, e.timeStamp - lastTime) / 1000;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                lastTime = e.timeStamp;
+                if (!dx && !dy) return;
+
+                // 鼠标移动的角度决定旋转轴方向，移动速度决定角速度
+                const targetY = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, dx / dt * PIXEL_TO_DEG));
+                const targetX = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, -dy / dt * PIXEL_TO_DEG));
+                velY = velY * 0.4 + targetY * 0.6;
+                velX = velX * 0.4 + targetX * 0.6;
+                startSpin();
+            });
+
+            area.addEventListener('pointerleave', () => {
+                hasLast = false;
+                hovering = false;
+                startSpin();
+            });
+
+            render();
         })();
     </script>
 

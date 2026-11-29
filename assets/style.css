@@ -403,6 +403,69 @@ header {
     transform: rotate(-15deg);
 }
 
+/* ---------- 8.1 3D NERV 标志（关于我页） ---------- */
+.nerv-avatar {
+    position: relative;
+    width: 300px;
+    height: 300px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* 淡淡的红色光晕，让图标不显得空 */
+.nerv-avatar::before {
+    content: "";
+    position: absolute;
+    inset: 10%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(219, 32, 23, 0.14), rgba(219, 32, 23, 0) 70%);
+}
+
+.nerv-scene {
+    perspective: 900px;
+    perspective-origin: 50% 50%;
+}
+
+.nerv-3d {
+    --icon-depth: 20px;
+    position: relative;
+    width: 200px;
+    height: 200px;
+    transform-style: preserve-3d;
+    /* 旋转轴穿过立体标志的中心（厚度的一半处），而不是正面 */
+    transform-origin: 50% 50% calc(var(--icon-depth) * -0.5);
+    transform: rotateX(0deg);
+    will-change: transform;
+}
+
+.nerv-icon,
+.nerv-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.nerv-icon {
+    object-fit: contain;
+    filter: drop-shadow(0 10px 16px rgba(219, 32, 23, 0.28));
+}
+
+/* 侧面每一层用标志的透明轮廓做遮罩，实心填充后叠成厚度 */
+.nerv-layer {
+    background-color: #c3141b;
+    -webkit-mask: url('../images/opt/nerv-logo-360-v2.png') center / contain no-repeat;
+    mask: url('../images/opt/nerv-logo-360-v2.png') center / contain no-repeat;
+    transition: opacity 0.12s ease;
+}
+
+/* 正面视角时厚度层不可见，保证图案边缘清晰 */
+.nerv-3d.is-face-on .nerv-layer {
+    opacity: 0;
+}
+
 /* ---------- 9. 页脚 ---------- */
 footer {
     flex-shrink: 0;
