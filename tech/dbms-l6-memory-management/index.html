@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L6.Memory Management · yyc's blog</title>
+    <meta name="description" content="​	buffer pool is an in-memory cache of pages between memory and disk.">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/tiger-banner.jpg" alt="L6.Memory Management" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L6.Memory Management</h1>
+            <div class="post-meta">发布于 2025年8月26日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l5-storage-model-compression/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L5.Storage Model &amp; Compression</span></a><span class="pn-pos">6 / 28</span><a class="pn-link pn-next" href="../dbms-l7-hash-table/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L7.Hash Table</span></a></nav>
+            <h2>1.buffer pool idea</h2>
+            <p>​    <strong>buffer pool</strong> is an in-memory cache of pages between memory and disk.</p>
+            <p>​    <strong>page table</strong> buffer pool需要pagetable管理 (和OS主存虚拟化差不多/磁盘高速缓存?),</p>
+            <img src="image-20250826165910444.png" alt="image-20250826165910444" style="zoom: 33%;" loading="lazy" decoding="async">
+            <p>​    与OS虚拟页不同在于, 这里的pagetable仅使用hash表. 当然, 这里的PTE除了记录物理地址外, 还有dirty bit之类的flags</p>
+            <p>​    <strong>lock & latch</strong> lock是高级锁, 要求poll back? 而latch不需要</p>
+            <p>​    <strong>crash recovery</strong> OS使用硬盘的log部分进行crash recovery(所有写入硬盘的操作都先写入log部分的队列, 再写入实际位置, crash发生后检查中断的情况), 而DBMS有自己的方法(omitted)</p>
+            <p>​    <strong>disk IO</strong> OS有自己的disk cache用于磁盘IO, 但管理不精细 (没有优先程度等), DBMS一般使用O_DIRECT flag绕过OS的管理, 通过自己的管理程序进行磁盘IO</p>
+            <p><em>Again, the Operating System is not your friend.</em></p>
+            <h2>2.replacement policy</h2>
+            <p>​    与OS的page替换算法类似(注意不是OS进程调度算法):</p>
+            <p>​    <strong>OPT</strong> 替换未来最晚用到的page (最优但不可能的算法)</p>
+            <p>​    <strong>LRU</strong> 替换历史上最早进buffer的page (Belady现象)</p>
+            <p>​    <strong>CLOCK</strong> 访问位, 替换指针:</p>
+            <img src="image-20250827160941688.png" alt="image-20250827160941688" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>Problems--sequential flooding</strong> LRU和CLOCK都有一个缺陷: 面对一个file提出的连续访问一串位置, buffer会被该file的要求污染, 即挤占了其他file的要求.</p>
+            <p>​    除此之外, LRU开销太大了(空间和时间有有开销).</p>
+            <p>​    <strong>LRU-K</strong> 对buffer中使用次数少于K次对page优先使用LRU, 若所有page使用均大于K次, 则替换当前距离最近第K次操作时刻最长的page.</p>
+            <p>​    LRU-K也有开销太大的问题.</p>
+            <p>​    <strong>LRU-2 approximation</strong>, <strong>localization</strong>, <strong>priority hints</strong>, omitted</p>
+            <h2>3.buffer pool 优化</h2>
+            <p>​    <strong>multi-buffer</strong> 为每一个数据库或每一个文件单独开一个buffer, 可以减少全局锁的使用, 更好的进行需求分配</p>
+            <p>​    <strong>pre-fetching(提前调取)</strong> 提前调取可能需要的page可以节省时间, 如连续访问或者B+树的叶子</p>
+            <p>​    <strong>scan sharing</strong> 绑定两个相似的scan需求, 同时进行scan, 常用于同一个table的指令需求</p>
+            <p>​    <strong>Buffer Pool Bypass</strong> 某些只读取一次的数据, 只将数据存在local, 不存在buffer.</p>
+            <p><em>To reiterate, the Operating System is not your friend.</em></p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l5-storage-model-compression/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L5.Storage Model &amp; Compression</span></a><span class="pn-pos">6 / 28</span><a class="pn-link pn-next" href="../dbms-l7-hash-table/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L7.Hash Table</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l6-memory-management">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L4.Database storage2 · yyc's blog</title>
+    <meta name="description" content="动机 slotted page有一些缺陷: 被删除的tuple造成的间隙很难利用, 随机访问多个不同page的tuple需要很多disk r…">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/tiger-banner.jpg" alt="L4.Database storage2" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L4.Database storage2</h1>
+            <div class="post-meta">发布于 2025年8月20日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l3-database-storage1/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L3.Database storage1</span></a><span class="pn-pos">4 / 28</span><a class="pn-link pn-next" href="../dbms-l5-storage-model-compression/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L5.Storage Model &amp; Compression</span></a></nav>
+            <p><strong>动机</strong> slotted page有一些缺陷: 被删除的tuple造成的间隙很难利用, 随机访问多个不同page的tuple需要很多disk read.</p>
+            <h2>1.Log-Structured Storage</h2>
+            <p>​    允许新增table, 不允许overwrite原有table.</p>
+            <p>​    同时更新两个table: MemTable和SSTable by LSM tree</p>
+            <img src="image-20250821181128971.png" alt="image-20250821181128971" style="zoom: 33%;" loading="lazy" decoding="async">
+            <p>​    <strong>LSM tree 思路</strong> L0是初始的在MEM中维护的B+树, 当L0的大小在MEM中达到预设上限时, 将L0中拷贝到L1中, 并删除L0: 如果L1为空, 则直接拷贝整个树, 如果L1不为空, 则将两树的叶子用类似merge sort的方法合并成一个新数组, 再生成一个新的更大的B+树.</p>
+            <p>​    进一步优化, 每一层可以有b个B+树, L0到L1只需要直接复制, 而当L1的B+树达到上限b时, 再merge形成L2树.</p>
+            <p>​    删除和修改节点的值可以通过: 在MEM时直接插入一个相同id的delete/modify 节点, 在随后的merge时, 已经存在的节点会刚好遇到delete/modif 节点(由于id相同), 在此时进行delete/modify, 完全无需花费额外时间.</p>
+            <p>​    ?? 当需要的tuple在MemTable找不到时, 需要遍历SSTable, 或者可以在MEM维护一个SummaryTable用于寻找SSTable中的tuple.</p>
+            <h3>1.1.compaction??</h3>
+            <h3>1.2.tradeoff</h3>
+            <h2>2.Data Representation</h2>
+            <p>​    L3末尾的例子里, 一个tuple存了4个数据, 实际上, 这些数据一般只有5种类型:</p>
+            <p>​    1.integer2.Variable Precision Numbers3.Fixed-Point Precision Numbers4.Variable-Length Data5.Dates and Times</p>
+            <p>​    NULL data的表示也有几种方法:</p>
+            <p>​    Null Column Bitmap Header, Special Values, Per Attribute Null Flag</p>
+            <h2>3.System Catalogs</h2>
+            <p>​    metadata that helps DBMS decipher(解密) the data base file:</p>
+            <p>• The tables and columns the database has as well as any indexes on those tables.</p>
+            <p>• Users of the database and what permissions they have.</p>
+            <p>• Statistics about the table and what contents are contained within them (i.e., max value of an attribute).</p>
+            <p>​    DBMS 将这些log放在自己内部</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l3-database-storage1/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L3.Database storage1</span></a><span class="pn-pos">4 / 28</span><a class="pn-link pn-next" href="../dbms-l5-storage-model-compression/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L5.Storage Model &amp; Compression</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l4-database-storage2">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

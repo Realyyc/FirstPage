@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L18.Timestamp Ordering Concurrency Control · yyc's blog</title>
+    <meta name="description" content="​	Timestamp ordering (T/O) is an optimistic class of concurrency contr…">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+            onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],macros:{'\\part':'\\partial','\\tr':'\\operatorname{tr}','\\grad':'\\nabla'}});"></script>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L18.Timestamp Ordering Concurrency Control" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L18.Timestamp Ordering Concurrency Control</h1>
+            <div class="post-meta">发布于 2025年9月27日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l17-two-phase-locking/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L17.Two-Phase Locking</span></a><span class="pn-pos">18 / 28</span><a class="pn-link pn-next" href="../dbms-l19-multiversion-concurrent-control/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L19.Multiversion Concurrent Control</span></a></nav>
+            <h2>1.Timestamp Ordering</h2>
+            <p>​    <strong>Timestamp ordering</strong> (T/O) is an <strong>optimistic</strong> class of concurrency control protocols where the DBMS assumes that transaction conflicts are rare.</p>
+            <p>​    每个transaction $T_i$ 被分配了一个独特的 timestamp $TS(T_i)$, which is 单调增的. 当$TS(T_i)&lt;TS(T_j)$, DBMS保证$T_i$在$T_j$的前面.</p>
+            <p>​    <strong>TS的选择</strong>:</p>
+            <ol><li>system lock: 夏令时可能导致bug</li><li>logical counter: overflow问题和distribute system问题</li><li>混合方法</li></ol>
+            <h2>2.Optimistic Concurrency Control (OCC)</h2>
+            <p>​    <strong>Optimistic concurrency control</strong> (OCC) is an optimistic concurrency control protocol which uses timestamps to validate transactions.</p>
+            <p>​    当conflict很少时, 即主要是read或者访问的是互不相交的子集, OCC可以很好的工作.</p>
+            <p>​    <strong>private workspace</strong> 为每个transaction提供一个private worksapce, read和write都需要先copy到workspace, commite时再检查write是否有conflict.</p>
+            <p>​    3个过程:</p>
+            <ol><li><strong>Read Phase</strong> DBMS copies every tuple accessed to its private workspace to ensure repeatable reads.</li><li><strong>Validation Phase</strong> When a transaction commits, the DBMS checks whether it conflicts with other transactions.</li><li><strong>Write Phase</strong> If validation succeeds, the DBMS applies the private workspace’s changes to the database. Otherwise, it aborts and restarts the transaction.</li></ol>
+            <p>​    <strong>Backward Validation & Forward Validation</strong> backward validation在validate时检查与已提交transaction的冲突关系, 而forward validation在validate时检查与未提交/正在或将要运行transaction的冲突关系.</p>
+            <p>​    对于forward validation, 我们在以下条件满足时准予通过, 设进入validation时给transaction分配timestamp$TS(T)$, 当$TS(T_i) &lt; TS(T_j)$ (当然, 系统还会自动记录每次read和write的timestamp用于检查):</p>
+            <ol><li>$T_j$还未开始</li></ol>
+            <img src="image-20250927121414724.png" alt="image-20250927121414724" style="zoom:50%;" loading="lazy" decoding="async">
+            <ol><li>$WriteSet(T_i) \cap ReadSet(T_j)=\empty$.</li></ol>
+            <img src="image-20250927121701963.png" alt="image-20250927121701963" style="zoom:50%;" loading="lazy" decoding="async"> <img src="image-20250927121742918.png" alt="image-20250927121742918" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    左图中$TS(T_1) &lt; TS(T_2)$, 并且有$WriteSet(T_1) \cap ReadSet(T_2)\ne \empty$, 所以$T_1$进入validation会被否决.</p>
+            <p>​    右图中$TS(T_2) &lt; TS(T_1)$, 并且有$WriteSet(T_2) \cap ReadSet(T_1)= \empty$, 所以$T_1, T_2$均可以通过.</p>
+            <ol><li>$WriteSet(T_i) \cap ReadSet(T_j)=\empty , WriteSet(T_i) \cap WeiteSet(T_j)=\empty$</li></ol>
+            <img src="image-20250927122337097.png" alt="image-20250927122337097" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    上图中, $TS(T_1)&lt;TS(T_2)$, 在$T_1$的validation发生时, 满足条件准许通过, 尽管$T_2$ read A 是 $T_1$ 的write, 但确实是符合timestamp顺序的, 所以也是可以的.</p>
+            <h2>3.Phantom Problem</h2>
+            <p>​    之前的modification没有考虑插入和删除的情况. 当考虑插入和删除时, 就会遇到phantom problem.</p>
+            <p>​    <strong>phantom problem</strong> 只考虑已经上锁的部分, 就会出现一些幽灵tuple突然出现又突然消失.</p>
+            <p>​    <strong>e.g.</strong> 同一个transaction$T_1$在两次select时得到不同结果, 这是不可以的.</p>
+            <img src="image-20250927145919039.png" alt="image-20250927145919039" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    这种问题不是2PL或者OCC可以解决的, 因为没办法锁不存在的东西, 除非把整个table锁住, 而这开销很大.</p>
+            <ol><li><strong>Re-Execute Scans:</strong> (Rare)记录每个where语句的结果, 在提交时再执行一次where, 如果出现不同结果, 直接abort</li><li><strong>Predicate Locking:</strong> (Rare)锁住满足predication属性的特定tuple, 通过将要使用的属性值投影到多维空间, 查看是读写和插入删除部分是否有交集:</li></ol>
+            <img src="image-20250927151227300.png" alt="image-20250927151227300" style="zoom:50%;" loading="lazy" decoding="async">
+            <ol><li><strong>Index Locking:</strong> (Common)使用B+Tree Index, 做范围lock, 乃至产生hierarchical结构</li></ol>
+            <img src="image-20250927151642123.png" alt="image-20250927151642123" style="zoom:50%;" loading="lazy" decoding="async">
+            <h2>4.Isolation Level</h2>
+            <p>​    放弃完美的serializability, 为了更好的concurrency性能, 规定Error出现的程度(即Isolation被破坏的程度):</p>
+            <p>​    一些Error(Anomalies):</p>
+            <p>• <strong>Dirty Read:</strong> Reading uncommitted data.</p>
+            <p>• <strong>Unrepeatable Reads</strong>: Redoing a read retrieves a different result.</p>
+            <p>• <strong>Lost Updates</strong>: Transaction overwrites data of another concurrent transaction.</p>
+            <p>• <strong>Phantom Reads</strong>: Insertion or deletions result in different results for the same range scan queries.</p>
+            <p>​    <strong>Isolation Level</strong>:</p>
+            <ol><li><strong>SERIALIZABLE</strong>:</li><li><strong>REPEATABLE READS</strong>: Phantoms may happen.</li><li><strong>READ-COMMITTED</strong>: Phantoms, unrepeatable reads, and lost updates may happen.</li><li><strong>READ-UNCOMMITTED</strong>: All anomalies may happen.</li></ol>
+            <p>​</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l17-two-phase-locking/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L17.Two-Phase Locking</span></a><span class="pn-pos">18 / 28</span><a class="pn-link pn-next" href="../dbms-l19-multiversion-concurrent-control/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L19.Multiversion Concurrent Control</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l18-timestamp-ordering-concurrency-control">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

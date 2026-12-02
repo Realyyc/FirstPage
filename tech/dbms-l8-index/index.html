@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L8.Index · yyc's blog</title>
+    <meta name="description" content="index 就是将table中的某列值复制出来形成一个新的序列, 当然复制过程中还要记录属性值对应tuple在原表的地址.">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+            onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],macros:{'\\part':'\\partial','\\tr':'\\operatorname{tr}','\\grad':'\\nabla'}});"></script>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L8.Index" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L8.Index</h1>
+            <div class="post-meta">发布于 2025年8月29日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l7-hash-table/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L7.Hash Table</span></a><span class="pn-pos">8 / 28</span><a class="pn-link pn-next" href="../dbms-l9-filter/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L9.Filter</span></a></nav>
+            <p><strong>index</strong> 就是将table中的某列值复制出来形成一个新的序列, 当然复制过程中还要记录属性值对应tuple在原表的地址.</p>
+            <h2>1.ordered indices</h2>
+            <p>​    an <strong>ordered index</strong> stores the values of the search keys in sorted order and associates with each search key the records that contain it.</p>
+            <p>​    <strong>clustering index</strong> index的属性和table中每个tuple在存储中的排序属性一致, 一般都为clustering index, 因为可重复值属性的non-clustering index会出错, 例如:</p>
+            <img src="image-20250829171626484.png" alt="image-20250829171626484" style="zoom: 50%;" loading="lazy" decoding="async">
+            <p>​    如果上述table不按照department name排序, index无法找到所有值(也许存指针列表就能解决问题了)</p>
+            <p><em>总之以下讨论均为单一的clustering的index.</em></p>
+            <p>​    <strong>dense index</strong> 存了该属性在表格上的所有值</p>
+            <p>​    <strong>sparse index</strong> 类似于分块排序, sparse index只存了该属性的几个分散的值</p>
+            <p>​    <strong>index tradeoff</strong> dense index可以让查找更快, 但耗费空间</p>
+            <p>​    <strong>multi-level index</strong></p>
+            <h2>2.B+Tree</h2>
+            <p>​    <strong>Rmk</strong> 虚拟页表是固定结构的B+树</p>
+            <p>​    <strong>B+树</strong>是一颗完全平衡(所有叶子节点的深度相同)的k叉树, 满足如下限制:</p>
+            <p>1.节点的孩子数目范围为: $[M/2, M]$</p>
+            <p>2.节点的 键值数量=孩子数量-1</p>
+            <p>​    inner node只存了用于travel的值和向下的指针, leave node则存了tuple的全部信息和指向原表的地址, B+树的叶子节点还是一个排序好的list.</p>
+            <img src="image-20250829175234714.png" alt="image-20250829175234714" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>insert</strong> 将tuple插入到合适的叶子节点中, 若节点已满, 则平均分裂节点, 并将中间值copy到上一层, 上一层节点若也满了则按相同方法(层层传递可能最终使得树高+1).</p>
+            <p>​    <strong>delete</strong> 找到要删除tuple所在节点, 若节点数过少, 则需要向兄弟借(需要简单更新父节点), 若兄弟的节点也不够, 则合并兄弟节点, 并删除父节点中的一项(同理, 可能层层传递)</p>
+            <p>​    <strong>duplicate key</strong> 处理重复key值有两种方法: 1.将recordID作为key的一部份形成新的key, 用于区分不同tuple 2.leave node增加overflow list, 使得重复key可以append</p>
+            <p>​    <strong>unclustering index scan</strong> unclustering index会将所有符合条件的tuple以及所在的page找到, 再将page排序, 这样就可以做到每个page只访问一次了.</p>
+            <h3>2.1.B+树设计</h3>
+            <p>​    <strong>node size</strong> 磁盘中的node可以达到几个MB的大小, 而MEM中的node可能只有512B, 为了可以方便的将数据放入CPU cache, 以及减少segmentation</p>
+            <p>​    <strong>merge threshold</strong> 允许一些节点数量不符合要求, 在超过一定阈值后统一做merge和split</p>
+            <p>​    <strong>variable-length key</strong> 1.使用pointer而不是key 2.将key-valud对替换成字典下标</p>
+            <p>​    <strong>intra-node search</strong> 在node中寻找需要的值, linear, binary 或者??interpolation</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l7-hash-table/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L7.Hash Table</span></a><span class="pn-pos">8 / 28</span><a class="pn-link pn-next" href="../dbms-l9-filter/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L9.Filter</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l8-index">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L6.Geometric PDEs · yyc's blog</title>
+    <meta name="description" content="​	假设, 图像是连续的.">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+            onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],macros:{'\\part':'\\partial','\\tr':'\\operatorname{tr}','\\grad':'\\nabla'}});"></script>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L6.Geometric PDEs" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L6.Geometric PDEs</h1>
+            <div class="post-meta">发布于 2025年7月2日 | 分类: 数字图像处理</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dip-l5-image-segmentation/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L5.Image segmentation</span></a><span class="pn-pos">6 / 10</span><a class="pn-link pn-next" href="../dip-l7-image-inpainting/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L7.Image Inpainting</span></a></nav>
+            <p>​    假设, 图像是<strong>连续</strong>的.</p>
+            <p>​    <strong>Ref</strong> "geometric partial differential equations and image analysis" by Guillermo Sapiro(讲的极其简略, 是一本不好的书), "numerical geometry of image"</p>
+            <p>​    <strong>本章的几个没弄懂的关键问题</strong></p>
+            <p>​    1.曲线$(C_v, C_{vv})$的几何意义</p>
+            <p>​    2.如何在图像上实现curve evolution(如何计算像素的grad)</p>
+            <p>​    3.Euler-Lagrange的证明</p>
+            <p>​    4.泛函能量$\int \rho(|\grad I|) d\Omega$的含义</p>
+            <p>​    5.如何用Euler-Lagrange求解上面的泛函</p>
+            <h2>1.几何微分基础</h2>
+            <h3>1.1.Planar curves</h3>
+            <p>​    <strong>def(curve)</strong> $C(p)=\{x(p),y(p) \}, p\in[0,1]$ 是一条二维平面上的curve</p>
+            <p>​    <strong>e.g.</strong> $C(x)=\{ x,f(x) \}$是函数曲线</p>
+            <p>​    <strong>e.g.</strong> 当满足$C(0)=C(1)$时, 曲线是一条闭合曲线</p>
+            <p>​    <strong>def</strong> 导数符号</p>
+            <div class="math-display">$$C_p = \frac{\part C}{\part p} = [x_p, y_p]\\
+            \overrightarrow t=\frac{C_p}{|C_p|}=C_s$$</div>
+            <p>​    <strong>fact</strong> 曲线的参数方程表达求导后的向量与曲线相切</p>
+            <p>​    <strong>prop</strong> $|C_s|\equiv1$, 即内积$&lt;C_s, C_s&gt;\equiv1$</p>
+            <p>​    <strong>prop</strong> 设二阶导为$C_{ss}$, 有$C_s \perp C_{ss} $.</p>
+            <p>​    <strong>proof</strong></p>
+            <p>​    向量$\bold a = (x(t),y(t))$的内积$&lt;\bold a , \bold b&gt;$有求导公式:</p>
+            <div class="math-display">$$\begin{aligned}
+            \frac{\part}{\part t}&lt;\bold a, \bold b&gt;&amp;=\frac{\part}{\part t}(x_a(t)x_b(t)+y_a(t)y_b(t))\\
+            &amp;=(x'_a(t)x_b(t)+x_a(t)x'_b(t)+y'_a(t)y_b(t)+y_a(t)y'_b(t))\\
+            &amp;=&lt;\frac{\part \bold a}{\part t},\bold b&gt;+&lt;\bold a,\frac{\part \bold b}{\part t} &gt;
+            \end{aligned}$$</div>
+            <p>​    则对恒等式$&lt;C_s, C_s&gt;\equiv1$两边求导有:</p>
+            <div class="math-display">$$\begin{aligned}
+            &amp;\frac{\part}{\part s}&lt;C_s, C_{s}&gt;=0\\
+            &amp;\Rightarrow 2&lt;C_s, C_{ss}&gt;=0\\
+            &amp;\Rightarrow C_s \perp C_{ss}
+            \end{aligned}$$</div>
+            <p>​    $\blacksquare$</p>
+            <p>​    <strong>def(curvature/曲率)</strong> curvature is $|C_{ss}|$, 即曲线切线方向单位向量的变化率的模长, 通常用$C_{ss} = \kappa \overrightarrow n$中的系数$\kappa$表示.</p>
+            <p>​    <strong>Rmk</strong> 曲率就是曲线斜率的变化率, 当曲线为一条直线时, 曲率恒为0, 当曲线为一个圆形, 曲率恒为一个非零数值, 实际上该曲率值为$1/R$.</p>
+            <h3>1.2.线性变换</h3>
+            <p>​    <strong>def(Euclidean) </strong> $\bold y=\bold Q\bold x+\bold b$, 其中, $\bold Q$为正交矩阵</p>
+            <p>​    <strong>def(Affine)</strong> $\bold y=\bold A\bold x+\bold b$.</p>
+            <p>​    <strong>def(equi-Affine)</strong> Affine映射且$\det(\bold A)=1$.</p>
+            <img src="image-20250702175004446.png" alt="image-20250702175004446" style="zoom: 33%;" loading="lazy" decoding="async">
+            <p>​    <strong>prop(Euclidean invariant signature)</strong> 曲线C的曲率值函数曲线$\{s, \kappa(s) \}$在euclidean变换下不变. $\{\kappa, \kappa_s\}$同理.</p>
+            <p>​    <strong>proof</strong> 写出$\kappa(s)$的表达式:</p>
+            <div class="math-display">$$\begin{aligned}
+            \kappa(s)&amp;=|C_{ss}|=|\frac{\part}{\part s}C_s|\\
+            &amp;=\left|\frac{\part}{\part s}\left(\frac{[x'(s),y'(s)]}{\sqrt{x'(s)^2+y'(s)^2}}\right)\right|\\
+            &amp;=\left|\frac{\part}{\part s}\left[\frac{x'(s)}{\sqrt{x'(s)^2+y'(s)^2}},\frac{y'(s)}{\sqrt{x'(s)^2+y'(s)^2}}\right]\right|\\
+            &amp;=\left|\left[\frac{x''(s)y'(s)^2-x'(s)y'(s)y''(s)}{(x'(s)^2+y'(s)^2)^{3/2}},\frac{y''(s)x'(s)^2-y'(s)x'(s)x''(s)}{(x'(s)^2+y'(s)^2)^{3/2}}\right]\right| \\
+            &amp;=\sqrt{\frac{(y'(s)^2+x'(s)^2)(x''(s)y'(s)-x'(s)y''(s))^2}{(x'(s)^2+y'(s)^2)^3}}\\
+            &amp;=\frac{|x''(s)y'(s)-x'(s)y''(s)|}{x'(s)^2+y'(s)^2}\\
+            \end{aligned}$$</div>
+            <p>​    当曲线$C(s)=[x(s),y(s)]$发生了一次Euclidean变换, 即$D(s)=\bold QC(s)+\bold b$:</p>
+            <div class="math-display">$$\begin{bmatrix}u(t)\\v(t) \end{bmatrix}
+            =
+            \begin{bmatrix}
+            \cos\theta &amp; -\sin\theta\\
+            \sin\theta &amp; \cos\theta
+            \end{bmatrix}
+            \begin{bmatrix}x(t)\\y(t) \end{bmatrix}
+            +\begin{bmatrix}b_1\\b_2 \end{bmatrix}
+            =
+            \begin{bmatrix}
+            \cos(\theta) x(t)-\sin(\theta) y(t)+b_1 \\
+            \sin(\theta)x(t)+\cos(\theta)y(t)+b_2
+            \end{bmatrix}$$</div>
+            <p>​    在新空间的该点求一次曲率:</p>
+            <div class="math-display">$$\kappa'(s)=\frac{|u''(s)v'(s)-u'(s)v''(s)|}{u'(s)^2+v'(s)^2}\\$$</div>
+            <p>​    要证明该值和老空间的相同, 代入$u,v$的表达式:</p>
+            <div class="math-display">$$\begin{bmatrix}u'(t)\\v'(t) \end{bmatrix}
+            =
+            \begin{bmatrix}
+            \cos(\theta) x'(t)-\sin(\theta) y'(t) \\
+            \sin(\theta)x'(t)+\cos(\theta)y'(t)
+            \end{bmatrix}
+            \ \ \ \ \ \ 
+            \begin{bmatrix}u''(t)\\v''(t) \end{bmatrix}
+            =
+            \begin{bmatrix}
+            \cos(\theta) x''(t)-\sin(\theta) y''(t) \\
+            \sin(\theta)x''(t)+\cos(\theta)y''(t)
+            \end{bmatrix}$$</div>
+            <p>​    有:</p>
+            <div class="math-display">$$\begin{aligned}
+            \kappa'(s) &amp;=\frac{|u''(s)v'(s)-u'(s)v''(s)|}{u'(s)^2+v'(s)^2}\\
+            &amp;=\frac{|(\cos(\theta) x''(s)-\sin(\theta) y''(s))(\sin(\theta)x'(s)+\cos(\theta)y'(s))-(...)(...)|}{(\cos(\theta) x'(s)-\sin(\theta) y'(s))^2+(\sin(\theta)x'(s)+\cos(\theta)y'(s))^2}\\
+            &amp;=\frac{|x''(s)y'(s)-x'(s)y''(s)|}{x'(s)^2+y'(s)^2} = \kappa(s)
+            \end{aligned}$$</div>
+            <p>​    正好一样.</p>
+            <p>​    $\blacksquare$</p>
+            <p>​    <strong>Rmk</strong> $\kappa(s)$确定了一个曲线的形状</p>
+            <h3>1.3.曲线长度/面积</h3>
+            <p>​    <strong>曲线长度计算方法</strong></p>
+            <div class="math-display">$$ds=d|\bold s|=\sqrt{dx^2+dy^2}=\sqrt{(\frac{dx}{dp})^2+(\frac{dy}{dp})^2}dp=|C_p|dp$$</div>
+            <p>​    则做积分可得曲线长度:</p>
+            <div class="math-display">$$Length = \int ds=\int_0^1 |C_p|dp$$</div>
+            <p>​    <strong>prop 曲线长度在Eucidean变换下不变 </strong> 曲线$C(t)=(x(t),y(t))$经过变换$\bold y=\bold Q \bold x +\bold b $后形成新曲线$C'(t)=(u(t),v(t))$, 曲线长度不变. proof trivial</p>
+            <p>​    <strong>prop</strong> 任意曲线$C(p),p\in(0,1)$可以通过导数归一化处理$\frac{C_p}{|C_p|}=C_s$得到曲线新的表示$C(s)$, 则该$s\in(0,Length)$.</p>
+            <p>​    <strong>Rmk</strong> 对曲线参数方程$(x(t), y(t)),t\in(0,1)$中的 $t$ 做变换$\R \rightarrow \R$, 曲线的形状没有发生变化, 想象某点随 $t$ 的变化而在曲线上移动, 变换后该点移动的速度发生变化.</p>
+            <p>​    <strong>Thm</strong> 设曲线$C(v)$有如下性质:</p>
+            <div class="math-display">$$(C_v, C_{vv}) = \det(\begin{bmatrix}C_v &amp; C_{vv}\end{bmatrix}) =1\\$$</div>
+            <p>​    任意曲线$C(p)$可以通过如下变换得到如上性质:</p>
+            <div class="math-display">$$v=\int(C_p,C_{pp})^{1/3}dp\\$$</div>
+            <p>​    <strong>prop</strong> 代入导数归一化处理后的新表示, 有:</p>
+            <div class="math-display">$$v=\int(C_s, C_{ss})^{1/3}ds = \int\kappa^{1/3}ds\\
+            dv = \kappa^{1/3}ds$$</div>
+            <p>​    <strong>prop equi-affine不变量</strong> equi-affine保持面积量不变(proof omitted), 即$(C_v,C_{vv})=1$在equi-affine变换下恒成立, 则有:</p>
+            <div class="math-display">$$\begin{aligned}
+            &amp;\frac{\part}{\part v}(C_v, C_{vv})=0\\
+            &amp;\Rightarrow (C_{vv},C_{vv})+(C_v,C_{vvv})=0\\
+            &amp;\Rightarrow (C_v,C_{vvv})=0\\
+            &amp;\Rightarrow C_v \| C_{vvv}\\
+            &amp;\Rightarrow C_{vvv}=\mu C_v
+            \end{aligned}$$</div>
+            <p>​    得到equi-affine变换下不变的函数曲线$\{v, \mu(v)\}$</p>
+            <h3>1.4.曲面surfaces</h3>
+            <p>​    <strong>def (surface)</strong> $S(u,v)=\{x(u,v),y(u,v),z(u,v) \}$, 想象你调整$(u,v)$的值在一个3d曲面上移动.</p>
+            <img src="image-20250714165309890.png" alt="image-20250714165309890" style="zoom: 50%;" loading="lazy" decoding="async">
+            <p>​    <strong>def (Normal)</strong> 通过曲面上两曲线交点的切线向量可以得到该点的垂直/法向量:</p>
+            <div class="math-display">$$\overrightarrow N = \frac{S_u \times S_v}{|S_v\times S_v|}$$</div>
+            <blockquote><p><strong>复习 曲面的一般式</strong></p>
+            <p>若曲面通过如下方法表示:</p>
+            <div class="math-display">$$F(x,y,z)=0$$</div>
+            <p>则曲面在某点$(x,y,z)$处的法向量可以写为:</p>
+            <div class="math-display">$$\overrightarrow N=(\frac{\part F}{\part x},\frac{\part F}{\part y},\frac{\part F}{\part z})$$</div></blockquote>
+            <p>​    <strong>def Area</strong></p>
+            <div class="math-display">$$dA = |S_u\times S_v|\\
+            A = \iint|S_u\times S_v|dudv$$</div>
+            <p>​    <strong>Fact</strong> 灰度图像$f(x,y)=Intensity$是一个曲面</p>
+            <p>​    <strong>def (Normal Curvature)</strong> 3d曲线某点处法向量的集合是一个平面, 可以用主法向量和副法向量张成的空间表示, 方向为主法向量, 模长为曲率的向量为曲率向量$C_{ss}$(曲率向量方向唯一), 令曲面法向量为$\overrightarrow N$, 则曲面上经过该点曲线在该点的normal curvature为:</p>
+            <div class="math-display">$$\kappa_n=\lang\overrightarrow N,C_{ss} \rang$$</div>
+            <p>​    <strong>def (Principle Curvature)</strong> 指曲面上某点处最大和最小的normal curvature</p>
+            <div class="math-display">$$\kappa_1 = \max_\theta(\kappa)\\
+            \kappa_2 = \min_\theta(\kappa)\\$$</div>
+            <p>​    <strong>def (Mean Curvature)</strong> principle curvature的两个curvature的均值</p>
+            <div class="math-display">$$H = \frac{\kappa_1+\kappa_2}{2}$$</div>
+            <p>​    <strong>def (Gaussian Curvature)</strong> principle curvature的两个curvature的乘积</p>
+            <div class="math-display">$$K=\kappa_1\kappa_2$$</div>
+            <h2>2.curve evolution</h2>
+            <p>​    <strong>def evolution</strong> 整个曲线的形状随着时间 $t$ 的推进而发生变化.</p>
+            <p>​    <strong>def evolution速度</strong></p>
+            <div class="math-display">$$C_t = \frac{\part C(p)}{\part t} = \bold v(p,t)$$</div>
+            <p>​    <strong>符号</strong></p>
+            <div class="math-display">$$C_t = \lang \bold v,\bold m \rang \bold m + \lang \bold v,\bold n \rang \bold n$$</div>
+            <p>​    其中$\bold m$是切线方向单位向量, $\bold n$是法线方向单位向量, 由于$\bold m$项与曲线形状无关, 所以本节表示速度会省略$\bold m$项, 即:</p>
+            <div class="math-display">$$C_t = \lang \bold v,\bold n \rang \bold n$$</div>
+            <p>​    <strong>def (heat flow/equation)</strong> 指具有以下性质的曲线</p>
+            <div class="math-display">$$C_t = \kappa \bold n = C_{ss}$$</div>
+            <p>​    <strong>prop</strong> heat flow可以让任意闭曲线变成圆形曲线.</p>
+            <p>​    <strong>Rmk</strong> 上节提到过 $\kappa$ 在Euclidean变换下的不变性,</p>
+            <img src="image-20250715180002231.png" alt="image-20250715180002231" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>def (special equi-affine heat flow)</strong></p>
+            <div class="math-display">$$C_t = \kappa^{\frac13}\bold n = C_{vv}$$</div>
+            <p>​    <strong>prop</strong> special equi-affine heat flow可以让任意闭曲线变成椭圆.</p>
+            <p>​    <strong>def (constant flow)</strong></p>
+            <div class="math-display">$$C_t = \bold n$$</div>
+            <p>​    曲线沿内法线方向按单位距离缩小, 相当于在每点作单位圆并取内包络线(envelope).</p>
+            <p><strong>e.g.</strong> constant flow会造成神奇现象:</p>
+            <img src="image-20250715182825590.png" alt="image-20250715182825590" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    左图曲线在持续evolution后拓扑形态发生改变(neibour变得不再是neibour), 而右图曲线上有一点的曲率消失了(由于变得不光滑), 造成了<strong>shock</strong></p>
+            <h3>2.1.其他性质</h3>
+            <p>​    <strong>prop</strong> 当$C_t=V\bold n$时, 有如下性质</p>
+            <div class="math-display">$$\begin{aligned}
+            L_t &amp;=&amp; -\int_0^L \kappa Vds\\
+            A_t &amp;=&amp; \int_0^LVds\\
+            \kappa_t &amp;=&amp; V_{ss}+\kappa^2 V
+            \end{aligned}$$</div>
+            <p>​    其中, $L$为整个曲线的长度, $A$为整个曲线所围成的面积, $\kappa$为曲线上某点处的曲率</p>
+            <p>​    <strong>proof</strong></p>
+            <div class="math-display">$$\frac{\part}{\part t}L=\frac{\part}{\part t}\oint \lang C_p,C_p \rang^{\frac12}dp 
+            = 2\oint \lang \frac{\part}{\part t} C_p,C_p \rang dp 
+            = \cdots = -\int_0^L \kappa V ds\\
+            \frac{\part}{\part t}A=\frac12 \frac{\part}{\part t} \oint (C, C_p)dp
+            =\frac{\part}{\part t} \oint (\frac{\part}{\part t}C, C_p)dp + \frac{\part}{\part t} \oint (C, \frac{\part}{\part t} C_p)dp
+            =\cdots=-\int_0^L Vds\\
+            \frac{\part}{\part t}K = \frac{\part}{\part t}\left(\frac{(C_p,C_{pp})}{\lang C_p,C_p \rang^{\frac12}} \right)
+            =\cdots = V_{ss}+\kappa^2V$$</div>
+            <p>​    <strong>e.g. constant flow</strong> 当 $V=1$, 有...</p>
+            <h3>2.2.detect object</h3>
+            <p>​    当曲线evolution速度为如下值时, 可以检测物体:</p>
+            <div class="math-display">$$C_t = ( g(x,y) \kappa - \lang \grad g(x,y), \bold n \rang )\bold n\\
+            g(x,y)=\frac1{|\grad Image(x,y)|}$$</div>
+            <p>​    其中, 右边法向量系数的第一项表示了当遇到边界时, 分母会很大, 组织曲线进一步evolution, 第二项是辅助第一项的(proof omitted).</p>
+            <h3>2.3.surface evolution(omitted)</h3>
+            <h2>3.curve evolution in computer</h2>
+            <p>​    <strong>def curve</strong> curve在二维空间的一般式:</p>
+            <div class="math-display">$$C=\{(x,y) | \phi(x,y)=0 \}$$</div>
+            <p>​    <strong>Rmk</strong> 一般式相当于一个二元齐次方程, 也可以将函数$\phi(x,y)$当作某种势能, 在曲线内部$\phi(x,y)&gt;0$, 曲线外部有$\phi(x,y)&lt;0$.</p>
+            <p>​    <strong>prop normal</strong> curve的normal和tangent单位向量可以表示为:</p>
+            <div class="math-display">$$\overrightarrow N = -\frac{\grad \phi}{|\grad\phi|}\\
+            \overrightarrow T = \frac{\bar \grad \phi}{|\grad\phi|}\\$$</div>
+            <p>​    <strong>proof</strong> 想象$\phi(x,y)$是一个势能函数, 梯度方向当然是normal方向, 则tangent方向只需要再加一个共轭.</p>
+            <div class="math-display">$$\begin{aligned}
+            &amp;\phi(x,y)=0 \\
+            &amp;\Rightarrow \phi_s(x,y)=0\\
+            &amp;\Rightarrow \phi_s(x,y)=\phi_xx_s+\phi_yy_s=\lang\grad\phi, T \rang = 0\\
+            &amp;\Rightarrow \grad \phi \perp T\\
+            &amp;\Rightarrow N = \grad \phi
+            \end{aligned}$$</div>
+            <p>​    <strong>prop curvature</strong></p>
+            <div class="math-display">$$\kappa = div(\frac{\grad\phi}{|\grad\phi|})=div(\frac{1}{\sqrt{\phi_x^2+\phi_y^2}}[\phi_x, \phi_y]) =$$</div>
+            <p>​    其中, $div$是散度, $div(\bold f)=f^{(1)}_x+f^{(2)}_y$.</p>
+            <p>​    <strong>proof</strong></p>
+            <div class="math-display">$$\phi_{ss}=0\\$$</div>
+            <p>​    <strong>prop evolution</strong> 想象$\phi(x,y)$是一个这样的函数$\phi(x(t),y(t);t)$, 即$x$可以由$t$表示, $y$可以由$t$表示, 函数$\phi$剩下的部分还有一些$t$, 则有:</p>
+            <div class="math-display">$$\frac{d \phi}{dt} = V|\grad \phi|$$</div>
+            <p>​    其中, V是curve evolution在曲线参数式下的evolution 速度$C_t=V\bold n$.</p>
+            <p>​    <strong>proof</strong></p>
+            <div class="math-display">$$\phi(x,y)=0\\
+            0=\frac{\part \phi(x,y;t)}{\part t}=\phi_xx_t+\phi_yy_t+\phi_t\\
+            -\phi_t=\phi_xx_t+\phi_yy_t = \lang\grad \phi,C_t \rang
+            =\lang\grad \phi, V\overrightarrow N \rang = V\lang\grad \phi, \overrightarrow N \rang = V\lang\grad \phi, \frac{\grad \phi}{|\grad \phi|} \rang = V|\grad \phi|$$</div>
+            <p>​    <strong>Rmk</strong> $\phi(x,y)$的值是一个额外的维度, 不同的值天然可以表示一个曲线的变化过程.</p>
+            <h2>4.Calculus of Variations(变分法)</h2>
+            <p>​    <strong>动机</strong> generalization of Calculus that seeks to find the path, for which a given <em>Functional</em> has a minimum or maximum.</p>
+            <p>​    <strong>e.g.</strong> 寻找合适的函数$u$, 使得如下表达式得到一个极值:</p>
+            <div class="math-display">$$\int F(u, u_x)dx$$</div>
+            <p>​    <strong>e.g.</strong> 寻找二维平面上两点$(x_0,y_0), (x_1,y_1)$间的最短路径, 即:</p>
+            <div class="math-display">$$\min_L \int_Lds,$$</div>
+            <p>​    将曲线一般式$L(x,y)=0$用函数表示$\{x, u(x)\}$(假定可以用函数表示), 则变为:</p>
+            <div class="math-display">$$\min_u \int_{x_0}^{x_1}\sqrt{1+u_x^2}\ dx$$</div>
+            <p>​    并满足$u(x_0)=y_0, u(x_1)=y_1$.</p>
+            <p>​    代入到之后将介绍的Euler- Lagrange定理中可以轻易得到直线的结论.</p>
+            <p>​    <strong>prop Euler-lagrange</strong></p>
+            <div class="math-display">$$\min_u \int F(u, u_x)dx$$</div>
+            <p>​    上述泛函的极值解为下述微分方程的解:</p>
+            <div class="math-display">$$\left( \frac{\part}{\part u}-\frac{d}{dx}\frac{\part}{\part u_x} \right)F(u,u_x)=0$$</div>
+            <p>​    <strong>proof</strong> coarsely proof 设$E(u(x))=\int F(u, u_x)dx$ ,令函数$u(x)$可以通过扰动变为相邻的函数$\tilde u(x)$, 即$\tilde u(x)=u(x)+\epsilon \eta(x)$, 如果某一u令E取得极值, 等价于E在该u的扰动下变化率的极限为0:</p>
+            <div class="math-display">$$\forall \eta(x):\lim_{\epsilon\rightarrow0}\left(\frac{d}{d\epsilon} \int F(\tilde u, \tilde u_x)dx \right)=0\\$$</div>
+            <p>​    上述极限可以用新的符号概括:</p>
+            <div class="math-display">$$\frac{\delta E(u)}{\delta u}=0$$</div>
+            <p>​    则有:</p>
+            <div class="math-display">$$\begin{aligned}
+            \frac{\delta E(u)}{\delta u}
+            &amp;= \lim_{\epsilon\rightarrow0}\left(\frac{d}{d\epsilon} \int F(\tilde u, \tilde u_x)dx \right) \\
+            &amp;= \lim_{\epsilon\rightarrow0}\left(\int \frac{d}{d\epsilon} F(u+\epsilon\eta, u_x+\epsilon\eta_x)dx \right) \\
+            &amp;= \lim_{\epsilon\rightarrow0}\left(\int F_1(u+\epsilon\eta, u_x+\epsilon\eta_x)\eta+F_2(u+\epsilon\eta, u_x+\epsilon\eta_x)\eta_x  dx \right) \\
+            &amp;= \int \lim_{\epsilon\rightarrow0} F_1(u+\epsilon\eta, u_x+\epsilon\eta_x)\eta+F_2(u+\epsilon\eta, u_x+\epsilon\eta_x)\eta_x  dx \\
+            &amp;= \int F_1(u, u_x)\eta+F_2(u, u_x)\eta_x  dx \\
+            &amp;= \int F_1(u, u_x)u_x dx + \int F_2(u, u_x)u_{xx}  dx \textcolor{red}{Error} \\
+            &amp;= F_1-(F_{21}u_x+F_{22}u_{xx}) \\
+            &amp;= \left( \frac{\part}{\part u}-\frac{d}{dx}\frac{\part}{\part u_x} \right)F(u,u_x)\\
+            \end{aligned}$$</div>
+            <p>​    <strong>Rmk</strong> 泛函的梯度下降</p>
+            <h2>5.Anisotropic diffusion</h2>
+            <p>​    <strong>动机</strong> 在边的一侧做average, 而不是average所有的邻居</p>
+            <p>​    <strong>Isotropic diffusion</strong> 对所有邻居做average, 相当于heat equation:</p>
+            <div class="math-display">$$\frac{\part I(x,y,t)}{\part t}=\Delta I = div(\grad I)$$</div>
+            <p>​    <strong>Anisotropic diffusion</strong></p>
+            <div class="math-display">$$\frac{\part I(x,y,t)}{\part t}=div(g(|\grad I|) \grad I)$$</div>
+            <p>​    <strong>Lemma</strong></p>
+            <div class="math-display">$$\min_I \int_{\Omega} \rho(|\grad I|)d\Omega$$</div>
+            <p>​    再写为:</p>
+            <div class="math-display">$$\min_I\int_0^1\rho\left(\sqrt{I_x^2(p)+I_y^2(p)}\right)dp$$</div>
+            <p>​    由Euler-Lagrange可得:</p>
+            <div class="math-display">$$\left( \frac{\part}{\part I}-\frac{d}{dx}\frac{\part}{\part I_p} \right)\rho\left(\sqrt{I_x^2(p)+I_y^2(p)}\right)=\frac{\part}{\part I} \rho\left(\sqrt{I_x^2(p)+I_y^2(p)}\right)\\
+            =\textcolor{red}{Error}$$</div>
+            <p>​    ???</p>
+            <div class="math-display">$$\frac{\part I(x,y,t)}{\part t}=div(\rho' \frac{\grad I}{|\grad I|})$$</div>
+            <p>​    <strong>e.g.</strong> 当$\rho(a)=a^2$, 立得Isotropic diffusion</p>
+            <div class="math-display">$$\frac{\part I(x,y,t)}{\part t}=2\cdot div(\grad I)=2\Delta I$$</div>
+            <p>​    <strong>e.g. total variation</strong> 当$\rho(a)=a$, 立得一种anisotropic diffusion</p>
+            <div class="math-display">$$\frac{\part I(x,y,t)}{\part t}=div(\frac{\grad I}{|\grad I|})$$</div>
+            <p>​    相当于curvature evolution????即heat-eqoation</p>
+            <h2>6.active contours</h2>
+            <p>​    <strong>动机</strong> 聚合已经检测到的edges, 确定图像中的物体</p>
+            <img src="image-20250717153401312.png" alt="image-20250717153401312" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>步骤1</strong> 首先使用函数$g(x,y)$检测可能的边:</p>
+            <div class="math-display">$$g(x,y)=\frac{1}{1+|\grad (G_\sigma*I)|^2}$$</div>
+            <p>​    其中, $I$用来卷积去噪, $1$防止$1/0$, $g$越小越可能是边.</p>
+            <p>​    <strong>步骤2</strong> 然后, 再通过泛函优化曲线:</p>
+            <div class="math-display">$$\min_{curve} \int_{curve} g(x,y) ds$$</div>
+            <p>​    最终得到Geodesic active contours:</p>
+            <div class="math-display">$$\frac{dC}{dt}=( g(C) \kappa - \lang \grad g(C), \bold n \rang )\bold n$$</div>
+            <p>​    上式右边第一项在接近edges时变小, 第二项在接近edge时变大</p>
+            <h2>7.Image enhancement by PDEs</h2>
+            <p>​    histogram equation的解和下述过程的最终结果相同:</p>
+            <div class="math-display">$$\frac{\part I(x,y)}{\part t}= I(x,y)-(\#\mathtt{pixels\ of\ value }\le I(x,y))$$</div>
+            <p>​    当达到终止状态, 有:</p>
+            <div class="math-display">$$\frac{\part I(x,y)}{\part t}=0\\
+            \Rightarrow I(x,y)=(\#\mathtt{pixels\ of\ value }\le I(x,y))$$</div>
+            <p>​</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dip-l5-image-segmentation/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L5.Image segmentation</span></a><span class="pn-pos">6 / 10</span><a class="pn-link pn-next" href="../dip-l7-image-inpainting/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L7.Image Inpainting</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dip-l6-geometric-pdes">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

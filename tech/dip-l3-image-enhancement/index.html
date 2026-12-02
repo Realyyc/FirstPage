@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L3.Image Enhancement · yyc's blog</title>
+    <meta name="description" content="​	对每个像素的强度做简单的运算：">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+            onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],macros:{'\\part':'\\partial','\\tr':'\\operatorname{tr}','\\grad':'\\nabla'}});"></script>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L3.Image Enhancement" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L3.Image Enhancement</h1>
+            <div class="post-meta">发布于 2025年5月31日 | 分类: 数字图像处理</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dip-l2-image-compression/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L2.Image Compression</span></a><span class="pn-pos">3 / 10</span><a class="pn-link pn-next" href="../dip-l4-image-restoration/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L4.Image Restoration</span></a></nav>
+            <h2>1.简单Intensity Transformation</h2>
+            <h3>1.1.初等函数</h3>
+            <p>​    对每个像素的强度做简单的运算：</p>
+            <div class="math-display">$$f(x)=x\\
+            f(x)=Clog(x+1)\\
+            f(x)=Max-x\\
+            f(x)=C \gamma^x$$</div>
+            <p>​    上述公式中，第一个为恒等映射，第二个为对数映射，第三个将范围$[0,Max]$内的值反转，第四个叫gamma correction</p>
+            <p>​    1.反转映射十分有意义，人的视觉在较高的光强度范围内更加敏感</p>
+            <p>​    2.gamma correction 可以把过于图像亮度分布集中的值“拉伸”(你已经在伪颜色那里用过这个方法了hha)，经常用在monitor</p>
+            <h3>1.2.Contrast Stretch</h3>
+            <p>​    线性的，拉伸亮度中间的值，压缩亮度两端的值</p>
+            <img src="image-20250530174237479.png" alt="image-20250530174237479" style="zoom: 80%;" loading="lazy" decoding="async">
+            <h3>1.3.Intensity-Level Slicing</h3>
+            <p>​    高亮某个范围的亮度值，其余部分去除或保持原样：</p>
+            <img src="image-20250530174956799.png" alt="image-20250530174956799" style="zoom:80%;" loading="lazy" decoding="async">
+            <h2>2.Histogram Equalization & matching</h2>
+            <h3>2.1.Histogram equalizetion</h3>
+            <p>​    寻找一个(严格或不严格)单调增的函数, 不管邻居, 将不均匀的分布变得均匀, 我们的目标是下图:</p>
+            <img src="image-20250605144337710.png" alt="image-20250605144337710" style="zoom: 50%;" loading="lazy" decoding="async">
+            <p>​    <strong>Step1</strong> 首先证明一个性质:</p>
+            <div class="math-display">$$s=T(r)\\
+            F_s(x)=Pr(s&lt;x)=Pr(T(r)&lt;x)=Pr(r&lt;T^{-1}(x))=F_r(T^{-1}(x))\\
+            f_s(x)=f_r(T^{-1}(x)) \cdot \frac1{T'(x)}$$</div>
+            <p>​    做一个符号的替换:</p>
+            <div class="math-display">$$T^{-1}(x) = y, x=T(y)\\
+            f_s(x)=f_r(y)\cdot\frac{dy}{dx} \\$$</div>
+            <p>​    <strong>Step2</strong> 直接找到函数$T$为:</p>
+            <div class="math-display">$$T(x)=(L-1)\int_0^x f_r(t)dt$$</div>
+            <p>​    积分函数肯定是单调的.</p>
+            <p>​    则有:</p>
+            <div class="math-display">$$\begin{aligned}
+            f_s(s)&amp;=&amp;f_r(r)\frac{dr}{ds}\\
+            &amp;=&amp; f_r(r) \frac{1}{(L-1)f_r(r)} \\
+            &amp;=&amp; \frac{1}{L-1}
+            \end{aligned}$$</div>
+            <p>​    均匀分布出现了~</p>
+            <p>​    <strong>Example1</strong> 下面进行了一次变换, 需要注意的是, 当$s$映射到$1.4$, 在新图像按$1$处理</p>
+            <img src="image-20250605153510596.png" alt="image-20250605153510596" style="zoom: 50%;" loading="lazy" decoding="async">
+            <p>​    <strong>Example2</strong> 转换的效果</p>
+            <img src="image-20250605154629944.png" alt="image-20250605154629944" style="zoom: 50%;" loading="lazy" decoding="async">
+            <p>​    图d是Histogram转换的效果</p>
+            <h3>2.2.Histogram matching</h3>
+            <p>​    现在我们不想要均匀分布了, 而是寻找一个(严格或不严格)单调增的函数, 不管邻居, 将不均匀的分布变成任意分布.</p>
+            <p>​    <strong>Solution</strong> 可以简单的通过下面的方法实现:</p>
+            <img src="image-20250605155303724.png" alt="image-20250605155303724" style="zoom: 33%;" loading="lazy" decoding="async">
+            <p>​    左上角的分布是图像的原始分布, 右下角的分布是我们想要的分布. 根据上一节的方法, 我们可以将两个分布分别映射到均匀分布上$T_1, T_2$, 只要将第二个映射取逆$T_2^{-1}$, 就可以得到从原始分布到目标分布的映射了$T_1 \circ T_2^{-1}$.</p>
+            <p>​    注意, 由于上一节的映射是不严格递增的, $T_2^{-1}$ 可能会映射到多个值, 一般选择和输入值最接近的值, 需要注意不破坏序关系</p>
+            <p>​    <strong>Example1</strong> 当像素强度为0占多数的图片在经过Histogram equation后会变得不怎么均匀,</p>
+            <img src="image-20250605161355919.png" alt="image-20250605161355919" style="zoom: 50%;" loading="lazy" decoding="async">
+            <p>​    上图左上角是转换函数$T$, 左下角是转换结果, 可见原来强度为0的被移到很高的位置, 导致图片很亮.</p>
+            <p>​    右上角的图标是目标分布, 为了让大部分0像素保持在原地, 让其他像素均匀分布, 得到了右图</p>
+            <p>​    <strong>Example2???</strong> 分区域做转换, 再通过某种方式拼起来??</p>
+            <h2>3.一些Spacial Filtering</h2>
+            <p>​    对每个像素点取邻居进行加和, 然后归一化, 可以加权进行加和, 然后赋予到该像素值:</p>
+            <img src="image-20250605163253251.png" alt="image-20250605163253251" style="zoom: 50%;" loading="lazy" decoding="async">
+            <p>​    这样可以模糊整个图像:</p>
+            <img src="image-20250605163840015.png" alt="image-20250605163840015" style="zoom: 50%;" loading="lazy" decoding="async">
+            <p>​    上图中, 图a是原图, 图b是过滤后的图, 通过过滤再二值化可以得到消除噪音的图c</p>
+            <h3>3.1.一些filter的特性</h3>
+            <h4>3.1.1.Averaging filter</h4>
+            <p>​    如何寻找下面函数的最小值:</p>
+            <div class="math-display">$$f(x)=\sum_{i=1}^n(x-a_i)^2$$</div>
+            <p>​    直观的, 或是通过导数证明, 可以得到最小值的解为$x=\frac1n\sum a_i$</p>
+            <p>​    所以, 平均滤波器得到的像素值对应某种意义的最小值参数解</p>
+            <h4>3.1.2.Gaussian filter(不理解)</h4>
+            <p>​    高斯分布过滤器可以模拟热的扩散?</p>
+            <p>​    ???不太懂</p>
+            <div class="math-display">$$f(x,y,\sigma)=f(x,y)*G(0,\sigma)\\$$</div>
+            <p>​    热扩散方程为:</p>
+            <div class="math-display">$$\frac{df}{dt} = \Delta f = \frac{\part^2f}{\part x^2}+\frac{\part^2f}{\part y^2}$$</div>
+            <h3>3.2.No Local Mean filter</h3>
+            <p>​    1.寻找相同邻居结构的所有子图</p>
+            <p>​    2.收集所有相似子图的中心点, 取这些中心点的平均值, 然后替换这些中心点的值</p>
+            <p>​    可以在这个网站找到演示: https://www.ipol.im/pub/art/2011/bcm_nlm/</p>
+            <h3>3.3.Median Filter</h3>
+            <p>​    <strong>方法</strong> 将范围内的像素值排序, 然后选择中间值并将像素值全部替换成中间值.</p>
+            <p>​    <strong>特性</strong> Median filter也有一个特性:</p>
+            <div class="math-display">$$f(x)=\sum|x-a_i|$$</div>
+            <p>​    Median filter每次的结果正是上述函数最小值的解, 如果将$a_i$当成范围内的像素值</p>
+            <h2>4.求导与梯度filtering</h2>
+            <h3>4.1.1D求导</h3>
+            <p>​    如何对离散的数列求导:</p>
+            <div class="math-display">$$\frac{\part F}{\part x}=F(x+1)-F(x)\\
+            \frac{\part^2 F}{\part x^2}=F(x+1)+F(x-1)-2F(x)$$</div>
+            <p>​    该导数不需要逼近, 只需要对相邻下表的值进行操作</p>
+            <p>​    上述操作可以用1D filter表示:</p>
+            <img src="555e7f9d41e20aee40e2369ce15dea25.jpg" alt="555e7f9d41e20aee40e2369ce15dea25" style="zoom: 50%;" loading="lazy" decoding="async">
+            <h3>4.2.2D求导</h3>
+            <p>​    再加上y的方向就可以2D求导了:</p>
+            <img src="image-20250606174910002.png" alt="image-20250606174910002" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​        图a实际上进行了如下计算:</p>
+            <div class="math-display">$$\frac{\part^2 F}{\part x^2}+\frac{\part^2 F}{\part y^2}$$</div>
+            <h3>4.3.image sharpening</h3>
+            <p>​    通过以下步骤可以sharpening 图像:</p>
+            <ol><li>对原图像进行任意方法的2D求导, 得到图像a, 负数的部分设为0.</li><li>输出原图像-图像a</li></ol>
+            <p>​    <strong>Example</strong> omitted</p>
+            <img src="image-20250606182108011.png" alt="image-20250606182108011" style="zoom:33%;" loading="lazy" decoding="async">
+            <p>​    <strong>Explination</strong></p>
+            <img src="image-20250606181059933.png" alt="image-20250606181059933" style="zoom:33%;" loading="lazy" decoding="async">
+            <p>​    blurred signal通过对原信号使用filter$[1,1,1]*\frac13$, unsharp mask=原信号-blurred signal, 相当于直接对原信号使用filter$[0,1,0]-[1,1,1]*\frac13=[-\frac13, \frac23,-\frac13]$, 实际上unsharp mask的filter和求导的filter很接近, 最后sharpened signal=原信号+unsharp mask.</p>
+            <h3>4.4.Gradient</h3>
+            <p>​    gradient是一个向量:</p>
+            <div class="math-display">$$\nabla F(x,y)=(\frac{\part F}{\part x}, \frac{\part F}{\part y})$$</div>
+            <p>​    gradient给出了最大变化率的方向, 该方向的垂直方向给出了0变化率的方向--可以用来检测edge的方向</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dip-l2-image-compression/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L2.Image Compression</span></a><span class="pn-pos">3 / 10</span><a class="pn-link pn-next" href="../dip-l4-image-restoration/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L4.Image Restoration</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dip-l3-image-enhancement">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

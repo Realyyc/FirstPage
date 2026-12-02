@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L2.Modern SQL · yyc's blog</title>
+    <meta name="description" content="注意 本节课的笔记建议直接看课堂笔记, 主要是sql语法.">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L2.Modern SQL" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L2.Modern SQL</h1>
+            <div class="post-meta">发布于 2025年8月11日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l1-relational-model-algebra/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L1.Relational model &amp; algebra</span></a><span class="pn-pos">2 / 28</span><a class="pn-link pn-next" href="../dbms-l3-database-storage1/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L3.Database storage1</span></a></nav>
+            <p><strong>注意</strong> 本节课的笔记建议直接看课堂笔记, 主要是sql语法.</p>
+            <p>SQL(SEQUEL): Structured query language.</p>
+            <h2>1.Relational Language</h2>
+            <p>​    <strong>bags</strong> unlike relational algebra dealing with set, SQL dealing with bags, which is 有序可重复集.</p>
+            <p>​    Data Manipulation Language (DML): SELECT</p>
+            <p>​    Data Definition Language (DDL): ~</p>
+            <p>​    Data Control Language (DCL): ~</p>
+            <h2>2.Aggregate function</h2>
+            <p>​    An aggregation function takes in a bag of tuples as its input and then produces a single scalar value as its output. e.g.</p>
+            <p>​    <code>AVG(COL)</code>, <code>SUM(COL)</code>, <code>COUNT(COL)</code></p>
+            <p>​    其中, COL是某个table的某一列</p>
+            <p>​    配合<code>SELECT</code>指令使用, select筛选了tabel的行, 将筛选结果送入aggregate function.</p>
+            <pre><code class="language-sql">SELECT COUNT(login) FROM student WHERE login LIKE '%@cs'; </code></pre>
+            <h2>3.string</h2>
+            <p>​    通配符“%”, “_”用于搜索</p>
+            <h2>4.Data/Time</h2>
+            <pre><code class="language-sql">SELECT TIMESTAMP</code></pre>
+            <h2>5.output control</h2>
+            <p>​    默认升序:</p>
+            <pre><code class="language-sql">SELECT sid, grade FROM enrolled WHERE cid ='15-721'
+ORDER BY grade</code></pre>
+            <p>​    降序:</p>
+            <pre><code class="language-sql">SELECT sid, grade FROM enrolled WHERE cid ='15-721'
+ORDER BY grade DESC;</code></pre>
+            <h2>6.window function</h2>
+            <pre><code class="language-sql">SELECT cid, sid, ROW_NUMBER() OVER (PARTITION BY cid)
+FROM enrolled ORDER BY cid;</code></pre>
+            <h2>7.nested queries</h2>
+            <h2>8.Lateral Joins</h2>
+            <h2>9.Common Table Expressions</h2>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l1-relational-model-algebra/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L1.Relational model &amp; algebra</span></a><span class="pn-pos">2 / 28</span><a class="pn-link pn-next" href="../dbms-l3-database-storage1/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L3.Database storage1</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l2-modern-sql">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

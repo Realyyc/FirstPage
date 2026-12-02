@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L13.Query Process1 · yyc's blog</title>
+    <meta name="description" content="​	A query plan is a DAG of operators.">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/tiger-banner.jpg" alt="L13.Query Process1" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L13.Query Process1</h1>
+            <div class="post-meta">发布于 2025年9月19日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l12-joins/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L12.Joins</span></a><span class="pn-pos">13 / 28</span><a class="pn-link pn-next" href="../dbms-l14-query-process2/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L14.Query Process2</span></a></nav>
+            <h2>1.Query Overview</h2>
+            <p>​    A query plan is a DAG of operators.</p>
+            <p>​    <strong>pipeline</strong> 一连串operator同时有tuple flow在处理</p>
+            <p>​    <strong>pipeline breaker</strong> An operator it cannot finish until all of it’s children emit their tuples.</p>
+            <p>​    <strong>Tree arrangement</strong> The DBMS 将 SQL statement 转化成 a query plan. Operators in the query plan are arranged in a tree.</p>
+            <p>​    Data flows from the leaves of this tree towards the root. 根节点的输出就是query的结果.</p>
+            <p>​    通常来说, 树的度为2(孩子数&lt;=2), 相同的query plan可以有不同的执行方式.</p>
+            <h2>2.Process Models</h2>
+            <p>​    DBMS process model 决定了query plan执行的方式. e.g. OLTP, OLAP</p>
+            <p>​    <strong>control flow</strong>, <strong>data flow</strong></p>
+            <h3>2.1.Iterator Model</h3>
+            <p>​    Iterator Model也叫Volcano model 或者 Pipelin model.</p>
+            <p>​    树上的每一个operator先使用call func, 在到达树的底部后开始emit tuple, 如下图:</p>
+            <img src="image-20250919093735144.png" alt="image-20250919093735144" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    其中next()会返回儿子的emit(tuple)中的tuple, 每次迭代返回一个tuple</p>
+            <p>​    pipelining允许next()在孩子未全部执行完的情况下顺序返回已经emit的tuple, 这使得整棵树的operator同时运转.</p>
+            <p>​    一些operator如: joins, subqueries, order by需要在孩子全部执行完后再返回tuple, 这就是pipeline breaker.</p>
+            <h3>2.2.Materialization Model</h3>
+            <p>​    Materialization Model 是 Iterator Model 的特殊情况, where 每个operator 完整执行后将结果一次性emit.(相当于所有operator 都是 pipeline breaker)</p>
+            <img src="image-20250919095059076.png" alt="image-20250919095059076" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    这种方法对OLTP更好, 因为OLTP对query一般只访问很少的数据. 但对OLAP不好, 因为OLAP对中间结果会很大, 甚至需要写入硬盘.</p>
+            <h3>2.3.Vectorization Model</h3>
+            <p>​    和Iterator Model类似, Vectorization Model也使用emit, 但每次emit不是一个tuple, 而是一个batch的tuple.</p>
+            <img src="image-20250919095455441.png" alt="image-20250919095455441" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    这种方法适合OLAP that 需要扫描海量的数据.</p>
+            <p>​    这种方法还使得系统更容易使用SIMD指令.</p>
+            <h3>2.4.Process direction</h3>
+            <p>​    operator调用可以top-to-bottom(pull) 或者 bottom-to-top(push):</p>
+            <p><em>?调用的顺序似乎和数据的流向无关</em></p>
+            <p>​    <strong>Top-to-Bottom</strong> Start with the root and “pull” data from children to parents(最常见)</p>
+            <p>​    <strong>Bottom-to-Top</strong> Start with leaf nodes and “push” data from children to parents</p>
+            <h2>3.Access Methods</h2>
+            <p>​    An access method is how the DBMS accesses the data stored in a table.</p>
+            <h3>3.1.Sequential Scan</h3>
+            <p>​    顺序扫描table中的所有page中的所有tuple, 判断符合要求的tuple随即emit, DBMS跟踪上一个被检验page的地址.</p>
+            <p>​    sequential scan的效率一般很低, 有一些优化:</p>
+            <p>​    <strong>Compression</strong>、<strong>Prefetching</strong>、<strong>Buffer Pool Bypass</strong>、<strong>Parallelization</strong>、<strong>Late Materialization</strong>、<strong>Heap Clustering</strong>、<strong>Result Caching/Materialized Views</strong>、<strong>Code specialization/compilation</strong></p>
+            <p>​    <strong>Approximate Queries (Lossy Data Skipping)</strong> 在一个取样的子集上取得近似结果.</p>
+            <p>​    <strong>Zone Map (Lossless Data Skipping)</strong> 提前计算aggregate的属性值并集中存在一页中, 比如计算min, max, count.</p>
+            <img src="image-20250919200255141.png" alt="image-20250919200255141" style="zoom:50%;" loading="lazy" decoding="async">
+            <h3>3.2.Index Scan</h3>
+            <p>​    In an index scan, the DBMS picks an index to find the tuples that a query needs.</p>
+            <p>​    <strong>e.g.</strong></p>
+            <img src="image-20250919200723171.png" alt="image-20250919200723171" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    scenario1会先通过index选择department=‘CS’的tuple再进行扫描.</p>
+            <h3>3.3.Multi Index Scan</h3>
+            <p>​    DBMS通过每个属性的index, 收集满足对应属性条件的record ID并为每个属性形成一个集合, 最后再求这些集合的并集. 并集的实现bitsmap, hash table等.</p>
+            <img src="image-20250919201946300.png" alt="image-20250919201946300" style="zoom:50%;" loading="lazy" decoding="async">
+            <h2>4.Modification Queries</h2>
+            <p>​    INSERT, UPDATE, DELETE 需要为checking constraints和update indexes负责.</p>
+            <p>​    <strong>Halloween Problem</strong> 将table中每个salary值小于1100的增加100</p>
+            <img src="image-20250920095317813.png" alt="image-20250920095317813" style="zoom: 33%;" loading="lazy" decoding="async">
+            <p>​    一个很大的问题是: 当Andy的salary为999时, 我们会遍历到他, 把他从B+Tree删除, 更新salary为1099. 再insert进B+Tree. 继续遍历我们又会遇到Andy, 然后将他的salary更新到1199. 显然, 更新了两次salary和一开始的想法很不一样.</p>
+            <p>​    <strong>Solution</strong> 跟踪每一个修改过的query.</p>
+            <h2>5.Expression Evaluation</h2>
+            <p>​    当DBMS执行<code>where</code>时, 会使用一个树:</p>
+            <img src="image-20250920102057629.png" alt="image-20250920102057629" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    大量的遍历这样的树来进行值的判断十分耗费时间.</p>
+            <p>​    将这样的树编译成如下会可能可以加速:</p>
+            <pre><code class="language-c">bool Judge(a, b){
+  if(a == b+1){
+    return true;
+  }
+  return false;
+}</code></pre>
+            <p>​    <strong>Constant Folding</strong> 将表达式为恒等值直接替换为恒等值.</p>
+            <p>​    <strong>Common Sub-Expr. Elimination</strong> 将重复的sub expression共享</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l12-joins/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L12.Joins</span></a><span class="pn-pos">13 / 28</span><a class="pn-link pn-next" href="../dbms-l14-query-process2/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L14.Query Process2</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l13-query-process1">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

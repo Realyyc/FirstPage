@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>11.类的使用 · yyc's blog</title>
+    <meta name="description" content="class Time{">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/tiger-banner.jpg" alt="11.类的使用" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">11.类的使用</h1>
+            <div class="post-meta">发布于 2025年5月31日 | 分类: C++</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../cplusplus-10-对象和类/"><span class="pn-dir">← 上一篇</span><span class="pn-title">10.对象和类</span></a><span class="pn-pos">4 / 11</span><a class="pn-link pn-next" href="../cplusplus-12-类和动态内存分配/"><span class="pn-dir">下一篇 →</span><span class="pn-title">12.类和动态内存分配</span></a></nav>
+            <h2>类的使用</h2>
+            <h4>运算符重载</h4>
+            <pre><code class="language-c++">class Time{
+private:
+    int hours;
+    int minutes;
+public:
+    Time();
+    ~Time();
+    Time operator + (const Time &amp;t)const; // 运算符+的重载
+};</code></pre>
+            <p>重载的基本规则：</p>
+            <p>​        ①至少有一个操作数是用户自定义的类型</p>
+            <p>​        ②重载运算符不能违反该运算符原本的规则，如%是二元运算符，不能重载成一元运算符</p>
+            <h4>友元</h4>
+            <p>通过让函数称为类的友元，可以赋予该函数与类的成员函数相同的访问权限。</p>
+            <p>动机：</p>
+            <pre><code class="language-c++">class Time{
+    ...
+    Time operator * (double x)const{...};
+};</code></pre>
+            <p>​        这种情况下只能 <code>A = B*2.25</code> 相当于 <code>A = B.operator*(2.25)</code>，而不能 <code>A = 2.25*B</code> 相当于 <code>A = operator*(2.25, B)</code></p>
+            <p>​        为了使后者也能正常运行，可以使<code>operator*(double, Time)</code>成为友元函数使得能直接访问私有数据</p>
+            <pre><code class="language-c++">friend Time operator*(double m, const Time &amp;t){...};</code></pre>
+            <p>p.s.其实也可以不用友元</p>
+            <pre><code class="language-c++">Time operator*(double m, const Time &amp;t){
+    return t*m; // 直接借用原来的运算符重载
+}</code></pre>
+            <h5>运算符 <code>&lt;&lt;</code> 的重载</h5>
+            <p>为了 <code>cout&lt;&lt;time&lt;&lt;endl</code>，可以以友元的方式重载 <code>&lt;&lt;</code></p>
+            <pre><code class="language-c++">friend void operator&lt;&lt;(ostream &amp; os, const Time &amp;t)
+{
+    os &lt;&lt; t.hours &lt;&lt; " hours, "&lt;&lt;t.minutes &lt;&lt; " minutes\n";
+}</code></pre>
+            <p><strong>Rmk</strong> 运算符<code>&lt;&lt;</code>并不是<code>ostream</code>的友元，因为<code>&lt;&lt;</code>始终将<code>ostream</code>当成一个整体用</p>
+            <p><strong>Rmk</strong>  <code>cout</code> 是 <code>os</code> 的一个派生类</p>
+            <p>​        但上述定义不能做到 <code>cout&lt;&lt;"meow: "&lt;&lt;time&lt;&lt;" \n"</code> ，还需要做一点调整</p>
+            <pre><code class="language-c++">friend ostream &amp; operator&lt;&lt;(ostream &amp; os, const Time &amp;t)
+{
+    os &lt;&lt; t.hours &lt;&lt; " hours, "&lt;&lt;t.minutes &lt;&lt; " minutes\n";
+    return os;
+}</code></pre>
+            <p>友元函数在<code>.h</code>文件声明后，在<code>.c</code>文件不用<code>Time::</code></p>
+            <pre><code class="language-c++">ostream &amp; operator&lt;&lt;(ostream &amp; os, const Time &amp;t){...}
+
+void Time::reset(...){...}
+
+Time Time::operator+(...)const{...}</code></pre>
+            <h4>vector例子(omitted)</h4>
+            <h4>类的自动转换&强制类型转换</h4>
+            <h5>自动转换</h5>
+            <pre><code class="language-c++">class Stoinewt{
+private:
+    enum{Lbs_per_stn = 14};
+    int stone;
+    double pds_left;
+    double pounds;
+public:
+    Stonewt(double lbs);
+    ...
+};</code></pre>
+            <p>只要定义了对应的构造函数，就能直接实现自动类型转换：</p>
+            <pre><code class="language-c++">//显式
+Stonewt myCat = (Stonewt)19.6;
+//隐式自动类型转换
+Stonewt myCat;
+MyCat = 19.6; // 相当于先临时构造Stoinewt(19.6),再给MyCat</code></pre>
+            <p>可以通过<code>explicit</code>关闭上面的隐式自动类型转换</p>
+            <pre><code class="language-c++">class Stoinewt{
+    ...
+    explicit Stonewt(double lbs);
+    ...
+};</code></pre>
+            <h5>转换函数</h5>
+            <p>如何反过来，将<code>Stonewt</code>自动转换成<code>double</code></p>
+            <pre><code class="language-c++">class Stonewt{
+private:
+    ...
+public:
+    Stonewt(double lbs); // double -&gt; Stonewt
+    operator double()const; // Stonewt -&gt; double 和构造函数一样没有返回值
+    ...
+};</code></pre>
+            <pre><code class="language-c++">Stonewt::operator double()const
+{
+    return pounds;
+}</code></pre>
+            <pre><code class="language-c++">int main{
+    Stonewt x(1.1);
+    double p = x; //
+    ...
+}</code></pre>
+            <p>转换函数可以在奇怪的地方很方便：</p>
+            <pre><code class="language-c++">cout&lt;&lt;"meow: "&lt;&lt;MyCat&lt;&lt;"\n";</code></pre>
+            <p>​        上述代码，如果只定义了一种转换函数，就算没有重载<code>&lt;&lt;</code>也能输出</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../cplusplus-10-对象和类/"><span class="pn-dir">← 上一篇</span><span class="pn-title">10.对象和类</span></a><span class="pn-pos">4 / 11</span><a class="pn-link pn-next" href="../cplusplus-12-类和动态内存分配/"><span class="pn-dir">下一篇 →</span><span class="pn-title">12.类和动态内存分配</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-cplusplus-11-类的使用">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

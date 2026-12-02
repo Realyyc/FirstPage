@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L5.Image segmentation · yyc's blog</title>
+    <meta name="description" content="*原教科书第十章*">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+            onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],macros:{'\\part':'\\partial','\\tr':'\\operatorname{tr}','\\grad':'\\nabla'}});"></script>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L5.Image segmentation" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L5.Image segmentation</h1>
+            <div class="post-meta">发布于 2025年6月28日 | 分类: 数字图像处理</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dip-l4-image-restoration/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L4.Image Restoration</span></a><span class="pn-pos">5 / 10</span><a class="pn-link pn-next" href="../dip-l6-geometric-pdes/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L6.Geometric PDEs</span></a></nav>
+            <p><em>原教科书第十章</em></p>
+            <p>​    <strong>动机</strong> 将图像分为不同的部分</p>
+            <h2>1.Hough transform</h2>
+            <p>​    <strong>动机</strong> 直接通过gradient进行edge detection会出现很多噪音, 而且形状可能不完整.</p>
+            <h3>1.1.直线检测</h3>
+            <p>​    <strong>直线表示</strong> 任意一条经过点(x,y)的直线可以用下式表示:</p>
+            <div class="math-display">$$\rho=x\cos\theta+y\sin\theta$$</div>
+            <p>​    其中 $\rho$ 表示直线到原点的距离, $\theta$表示原点到直线的垂直线的角度</p>
+            <p>​    <strong>算法</strong> ①每个检测出的边界点$(x,y)$都进行直线投票, 投票高者直线胜出, 而投票的方式为: 让所有经过该点的直线票数+1(由于是离散值, 可以对经过该点的所有离散的直线投票).</p>
+            <p>​    ②再对挑选出的直线上所有点进行检测, 在没有边界点的部分截断该直线.</p>
+            <p>​    <strong>porp</strong> 固定$x,y$对所有可能的$\rho$, $\theta$投票在$\rho-\theta$空间呈现$A\sin(\theta+\phi)$曲线的模样.(proof trivial)</p>
+            <p>​    按这种投票方式, 如果多个边界点在同一条直线上, 该直线会被反复投票, 最终胜出.</p>
+            <h3>1.2.圆形检测</h3>
+            <p>​    上面的思路可以轻易拓展到曲线的检测.</p>
+            <p>​    <strong>圆形表示</strong> 任意一个圆可以用下式表示:</p>
+            <div class="math-display">$$(x-x_0)^2+(y-y_0)^2=r^2$$</div>
+            <h3>1.3.椭圆检测</h3>
+            <p>​    椭圆检测的参数空间达到了5维, 注意椭圆旋转增加的一个维度.</p>
+            <h2>2.Otsu‘s Image segmentation Algorithm</h2>
+            <p>​    通过合适的像素阈值分割图像.</p>
+            <p>​    <strong>e.g.</strong></p>
+            <img src="image-20250629163424918.png" alt="image-20250629163424918" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    上述a,b图像可以通过设置阈值127很好的将图像中黑白两块分割出来, 而c由于噪音不好通过阈值进行分割(可以先使用先前介绍的噪音消除方法)</p>
+            <p>​    <strong>算法1</strong> 寻找合适的阈值$t$, 使得下式最小化:</p>
+            <div class="math-display">$$\sigma_w^2(t)=q_1(t)\sigma_1^2(t)+q_2(t)\sigma_2^2(t)$$</div>
+            <p>​    其中, $q_1, q_2$分别是阈值小于t和大于t的像素点概率, $\sigma^2$表示方差:</p>
+            <div class="math-display">$$\begin{aligned}
+            q_1(t)=\sum_{i=1}^tP(i) &amp; q_2=\sum_{i=t+1}^{I}P(i) \\
+            \mu_1=\sum_{i=1}^t \frac{iP(i)}{q_1(t)} &amp; \mu_2=\sum_{i=t+1}^I \frac{iP(i)}{q_2(t)} \\
+            \sigma_1^2(t)=\sum_{i=1}^t [i-\mu_1(t)]^2 \frac{P(i)}{q_1(t)} &amp; \sigma_2^2(t)=\sum_{i=t+1}^I [i-\mu_2(t)]^2 \frac{P(i)}{q_2(t)} \\
+            \end{aligned}$$</div>
+            <p>​    暴力遍历所有t的值, 寻找最佳的t</p>
+            <p>​    <strong>算法2</strong> 注意到有如下式子:</p>
+            <div class="math-display">$$\sigma^2=\sigma^2_w(t)+q_1(t)[1-q_2(t)][\mu_1(t)-\mu_2(t)]^2$$</div>
+            <p>​    其中$\sigma^2$是整个图像的方差, 不随阈值变化, 我们可以暴力遍历加号右边找到最小的$\sigma_w^2$</p>
+            <p>​    <strong>优化</strong> 将图像分成小块后再使用上述算法, 可以避免图像局部明暗变化对算法的影响</p>
+            <h2>3.interactive image segmentation</h2>
+            <h3>3.1.Feature Distribution Estimation</h3>
+            <p>​    让用户进行foreground标记和background标记, 如下图蓝色和绿色部分</p>
+            <img src="image-20250629172516531.png" alt="image-20250629172516531" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    归一化的foreground概率:</p>
+            <div class="math-display">$$P_F(x)=\frac{Pr(\overrightarrow c_x|F)}{Pr(\overrightarrow c_x|F)+Pr(\overrightarrow c_x|B)}$$</div>
+            <p>​    得到下面前景和背景分布:</p>
+            <img src="image-20250630152408304.png" alt="image-20250630152408304" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    由上图可见, 眼睛的部分仍然不可避免的识别为背景.</p>
+            <h3>3.2.Weighted Distance Transform(模糊)</h3>
+            <p>​    geodesic distance:</p>
+            <div class="math-display">$$d(s_1,s_2)=\min_{C_{s_1,s_2}} \int_{C_{s_1,s_2}} Wds$$</div>
+            <p>​    其中, $C_{s_1, s_2}$表示从点$s_1$到$s_2$的任意一条曲线, $W$表示如下</p>
+            <div class="math-display">$$W=|\grad P_F(x)\cdot \overrightarrow C_{s_1, s_2}’(x) |$$</div>
+            <p>​    上式中, $P_F(x)$是上节的foreground概率.</p>
+            <p>​    计算每个点到foreground标记和background标记的geodesic distance判断foreground和background.</p>
+            <img src="image-20250630152302274.png" alt="image-20250630152302274" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    显然, 经过distance的评估后, 眼睛部分被识别为foreground了.</p>
+            <p>​    $\textcolor{red}{\bold{Error}}$ 如何高效计算这个distance</p>
+            <h3>3.3.Refine</h3>
+            <p>​    使用上节得到的边界, 通过将边界进行较小的放大和缩小得到新的标记, 并对原边界附近的点再进行一次上两节的过程, 从而得到更精确的新边界:</p>
+            <img src="image-20250630151652371.png" alt="image-20250630151652371" style="zoom: 33%;" loading="lazy" decoding="async">
+            <p>​    上述蓝色和绿色为新的前景和背景标记, 仅对两标记之间的点再做一次图像分割.</p>
+            <h2>4.Graph cut(模糊)</h2>
+            <p>​    1.将image上的每个像素点看作graph上的一个节点, 在图的外侧添加两个节点分别表示foreground和background.</p>
+            <p>​    2.令每个image上的节点与邻居连接, 边的权值设置为相似度. 通过预先知道的信息给出每个点的foreground&background概率并连到外侧的两个节点, 权值设为概率</p>
+            <p>​    3.通过能量函数优化权值</p>
+            <p>​    4.寻找min-cut将权值小的边剪掉.</p>
+            <img src="image-20250630153842505.png" alt="image-20250630153842505" style="zoom:50%;" loading="lazy" decoding="async">
+            <h2>5.Level Set(模糊)</h2>
+            <p>​    给定一个势能函数$\R^2 \rightarrow \R$:</p>
+            <div class="math-display">$$\phi(x,y)=z$$</div>
+            <p>​    使用一个平面截出一个曲线:</p>
+            <div class="math-display">$$\phi(x,y)=0$$</div>
+            <p>​    初始化$\phi(x,y)$为一个类似圆锥体的形状, 再根据具体的图像调整$\phi$</p>
+            <h2>6.Mumford-shah segmentation(omitted)</h2>
+            <p>​    <strong>动机</strong> 想要smooth且MSE最小的图像, 即edges数量最小且MSE最小的图像</p>
+            <img src="image-20250630155229145.png" alt="image-20250630155229145" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    Mumford-shah有很多实现方式, 上右图是一个结果.</p>
+            <h2>7.Active Contours(Snacks)(omitted)</h2>
+            <p>​    move the curve that we draw by hand toward the object, 并最后让曲线包裹整个目标物体.</p>
+            <img src="image-20250630155902830.png" alt="image-20250630155902830" style="zoom:50%;" loading="lazy" decoding="async">
+            <h2>8.roto brush(adobe video porcess)</h2>
+            <p>​    <strong>动机</strong> 将物体从视频中分离出来, 会遇到很多问题:</p>
+            <p>​    1.一些物体的局部边界颜色和环境颜色相同, 无法直接检测边界</p>
+            <p>​    2.该物体的拓扑形态在视频中发生变化</p>
+            <p>​    <strong>算法</strong></p>
+            <p>​    1.将当前帧的所有或部分边界点用一个窗口包围</p>
+            <p>​    2.在当前帧直接复制上一帧的所有窗口, 或根据运动预测小幅度移动窗口</p>
+            <p>​    3.根据上一帧该窗口的shape和foreground&background分布($\textcolor{red}{\bold{Error}}$ 似乎拟合成了高斯混合分布)对当前帧对应窗口内foreground&background进行预测</p>
+            <p>​    <strong>优化</strong> 为了避免某一帧的错误被后面帧传递, 可以让可信度较高的一帧同时传递到后面几帧上</p>
+            <p>​    <strong>优化</strong> 用户在合适的帧修复并阻断错误, 并在后续帧修复仅被用户调整过的窗口</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dip-l4-image-restoration/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L4.Image Restoration</span></a><span class="pn-pos">5 / 10</span><a class="pn-link pn-next" href="../dip-l6-geometric-pdes/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L6.Geometric PDEs</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dip-l5-image-segmentation">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L15.Query Planning &amp; Optimization · yyc's blog</title>
+    <meta name="description" content="动机 SQL只告诉DBMS计算什么, 而没有告诉如何计算, 所以, DBMS需要翻译SQL语言. 当有多种执行方法时, DBMS‘s opt…">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+            onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],macros:{'\\part':'\\partial','\\tr':'\\operatorname{tr}','\\grad':'\\nabla'}});"></script>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L15.Query Planning &amp; Optimization" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L15.Query Planning &amp; Optimization</h1>
+            <div class="post-meta">发布于 2025年9月24日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l14-query-process2/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L14.Query Process2</span></a><span class="pn-pos">15 / 28</span><a class="pn-link pn-next" href="../dbms-l16-transaction-concurrency-control-theory/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L16.Transaction Concurrency Control Theory</span></a></nav>
+            <p><strong>动机</strong> SQL只告诉DBMS计算什么, 而没有告诉如何计算, 所以, DBMS需要翻译SQL语言. 当有多种执行方法时, DBMS‘s <strong>optimizer</strong>决定一个最优的方案.</p>
+            <img src="image-20250924095409778.png" alt="image-20250924095409778" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>Logical Plans vs. Physical Plan</strong> optimizer将logical algebra expression映射到physical algebra expression. logical plan大致和relational algebra expression相同, 而physical plan需要注意data的physical format(i.e. compression)</p>
+            <p>​    <strong>Types of Query Optimization</strong> 有两种大的策略: 1.static rule 匹配固定的模式进行优化2.cost-based search读取数据并估计成本.</p>
+            <h2>1.Logical Query Optimization</h2>
+            <p>​    将logical plan 转换为等价的 logical plan by 模式匹配.</p>
+            <p>​    一些常见的方法:</p>
+            <ol><li>Predicate Pushdown - Perform filters as early as possible.</li></ol>
+            <ol><li>Reorder predicates so that the DBMS applies the most selective one first.</li></ol>
+            <ol><li>Split Conjunctive Predicates - Breakup a complex predicate and pushing it down.</li></ol>
+            <p>​    <strong>e.g.</strong></p>
+            <img src="image-20250924103412707.png" alt="image-20250924103412707" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    还有一些projection operator的优化:</p>
+            <ol><li>Perform projections as early as possible to create smaller tuples and reduce intermediate results (projection pushdown).</li></ol>
+            <ol><li>Project out all attributes except the ones requested or requires.</li></ol>
+            <ol><li>Optimization from projection pushdown depends on number of columns.</li></ol>
+            <p>​    <strong>e.g. projection</strong></p>
+            <img src="image-20250924115228330.png" alt="image-20250924115228330" style="zoom:50%;" loading="lazy" decoding="async">
+            <h2>2.Cost-Based Query Optimization</h2>
+            <p>​    在执行完上一节操作后, DBMS会将不同plan罗列出来并估计他们的成本.</p>
+            <h3>2.1.Cost Estimate</h3>
+            <p>​    DBMS’s use <strong>cost models</strong> to estimate the cost of executing a plan.</p>
+            <p>​    cost 包含了:</p>
+            <p>• CPU: small cost, but tough to estimate.</p>
+            <p>• Disk I/O: the number of block transfers.</p>
+            <p>• Memory: the amount of DRAM used.</p>
+            <p>• Network: the number of messages sent.</p>
+            <p>​    <strong>初步想法</strong> 1.枚举空间需要一定的限制. 2.cost的近似需要首先知道tuple的数量, 即selectivity</p>
+            <p>​    <strong>selectivity</strong> The selectivity (sel) of a predicate P (即指令<code>select P</code>后面的条件P) is the fraction of tuples that qualify.</p>
+            <p>​    通过记录简单的信息近似selectivity:</p>
+            <p>• $N_R$: Number of tuples in table R</p>
+            <p>• $V (A, R)$: Number of distinct values of attribute A (性质A的不同离散值的数量)</p>
+            <p>​    可以近似属性A的任意单个离散值的数量为: $\frac{N_R}{V(A,R)}$(假设属性A的所有值均匀分布)</p>
+            <p>​    selectivity和概率差不多, 假设不同属性的独立性还可以进一步计算联合selectivity.</p>
+            <p>​    <strong>selectivity assumption 总结</strong> 为了简化计算selectivity, 一共使用了如下假设:</p>
+            <p>• Uniform Data: The distribution of values (except for the heavy hitters) is the same.</p>
+            <p>• Independent Predicates: The predicates on attributes are independent.</p>
+            <p>• Inclusion Principle: The domain of join keys overlap such that each key in the inner relation will also exist in the outer table.</p>
+            <h3>2.2.Histograms</h3>
+            <p>​    假设离散属性的频率均匀分布和实际数据可能有很大不同, 但记住每一个属性值的频率开销大, 可以做如下的中和:</p>
+            <p>​    <strong>Equi-Width Histogram</strong> 比起统计每一个属性值的频率, 可以粗略的统计一个范围内属性值的频率</p>
+            <img src="image-20250924151158780.png" alt="image-20250924151158780" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>Equi-Depth Histogram</strong> 调整统计范围, 让每个属性值范围内的频率相近:</p>
+            <img src="image-20250924151321943.png" alt="image-20250924151321943" style="zoom:50%;" loading="lazy" decoding="async">
+            <h3>2.3.Sample</h3>
+            <p>​    抽样检测确定某个predicate P 的selectivity.</p>
+            <img src="image-20250924185512052.png" alt="image-20250924185512052" style="zoom:50%;" loading="lazy" decoding="async">
+            <h2>3.Single-Relation Query Plans</h2>
+            <p>​    对于sigle-relation最大的阻碍在于access method. optimizer直接使用简单的logical query optimizer.</p>
+            <h2>4.Multi-Relation Query Plans</h2>
+            <p>​    使用cost func, 限制一个合适大小的search space.</p>
+            <h3>4.1.Generative / Bottom-up</h3>
+            <p>​    Start with nothing and then build up the plan to get to the outcome that you want. 经典方式.</p>
+            <p>​    <strong>e.g. System R</strong> 先使用static rule进行初始优化, 再使用DP决定最佳的join顺序.(omitted)</p>
+            <p>​    join的顺序只使用偏树, 而不是平衡二叉树, 为了pipeline</p>
+            <p>​    <strong>e.g.</strong></p>
+            <img src="image-20250926201228916.png" alt="image-20250926201228916" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    step1就是查询有没有对应的index可以用于更好的访问该table</p>
+            <p>​    enumerate的结果如下:</p>
+            <img src="image-20250926201453471.png" alt="image-20250926201453471" style="zoom: 25%;" loading="lazy" decoding="async"><img src="image-20250926201515308.png" alt="image-20250926201515308" style="zoom: 25%;" loading="lazy" decoding="async">
+            <p>​        从左到右进行了一次动态规划, 只保留局部最优, 重复上述过程可以到达最终的最优路径.</p>
+            <h3>4.2.Transformation / Top-down</h3>
+            <p>​    Start with the outcome that you want, and then work down the tree to find the optimal plan that gets you to that goal.</p>
+            <p>​    类似于深度优先搜索:</p>
+            <p>​    <strong>e.g.</strong> 先有目标: 三个table join和orderby, 再搜索各种方案, 记录最佳方案和到过的地方</p>
+            <img src="image-20250926203041144.png" alt="image-20250926203041144" style="zoom:50%;" loading="lazy" decoding="async">
+            <h2>5.其他优化</h2>
+            <h3>5.1.Nested Sub-Queries</h3>
+            <p>​    大概是static rule. 将nested语句拆分成一般的join语句.</p>
+            <img src="image-20250924214915409.png" alt="image-20250924214915409" style="zoom:50%;" loading="lazy" decoding="async">
+            <h3>5.2.Expression Rewriting</h3>
+            <p>​    大概也是static rule. 化简predicate语句(e.g. where后面的条件)</p>
+            <p>​    <strong>e.g.</strong> 去掉Impossible/Unnecessary Predicate</p>
+            <p>​    <strong>e.g.</strong></p>
+            <img src="image-20250924220218416.png" alt="image-20250924220218416" style="zoom:50%;" loading="lazy" decoding="async">
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l14-query-process2/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L14.Query Process2</span></a><span class="pn-pos">15 / 28</span><a class="pn-link pn-next" href="../dbms-l16-transaction-concurrency-control-theory/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L16.Transaction Concurrency Control Theory</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l15-query-planning-optimization">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

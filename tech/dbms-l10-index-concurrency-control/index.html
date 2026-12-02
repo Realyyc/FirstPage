@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L10.Index Concurrency Control · yyc's blog</title>
+    <meta name="description" content="​	locks high-level">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L10.Index Concurrency Control" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L10.Index Concurrency Control</h1>
+            <div class="post-meta">发布于 2025年9月9日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l9-filter/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L9.Filter</span></a><span class="pn-pos">10 / 28</span><a class="pn-link pn-next" href="../dbms-l11-sort-aggregate/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L11.Sort &amp; Aggregate</span></a></nav>
+            <h2>1.locks vs. latches</h2>
+            <p>​    <strong>locks</strong> high-level</p>
+            <p>​    <strong>latches</strong> low-level, short period, 开发者自行负责死锁问题, read-write mode</p>
+            <h2>2.latch implementation</h2>
+            <blockquote><p><strong>复习-OS multi-thread</strong></p>
+            <p>① Peterson 3标志法: 使用3个bool变量Flag[2]和mutex</p>
+            <pre><code class="language-c++">// Pi进程：
+flag[i] = True;
+turn = j;
+while(flag[j] &amp;&amp; turn == j);
+// critical section;
+flag[i] = False;
+// remainder section;
+
+// Pj进程：
+flag[j] = True;
+turn = i;
+while(flag[i] &amp;&amp; turn == i);
+// critical section;
+flag[j] = False;
+// remainder section;</code></pre>
+            <p>② 借用系统级别的原子指令实现锁</p></blockquote>
+            <p>​    <strong>test and set spin latch</strong> DBMS级别的锁, DBMS有权决定失败的结果</p>
+            <p>​    <strong>OS mutex</strong> OS schedule全权控制, Expensive and non-scalable (about 25 ns per lock/unlock invocation) because of OS scheduling.</p>
+            <p>​    <strong>reader-writer latch</strong> 合适的设计使得允许多个进程读, 一个进程写. different reader-writer lock implementations have different waiting policies.There are reader-preferred, writer-preferred, and fair reader-writer locks.</p>
+            <h2>3.hash table latch</h2>
+            <p>​    在hash的数据结构下, 每个thread访问一个page, 在page中顺序访问slot table, 这样很难发生死锁.</p>
+            <p>​    不同granularity(颗粒度)的锁:</p>
+            <p>​    <strong>page latchs</strong> 粗粒度, read-write latch</p>
+            <p>​    <strong>slot latchs</strong> 细粒度,并行性好, 开销大, 使用简单的spin latch</p>
+            <p>​    <strong>无锁模式</strong> 使用compare-and-swap系统原子指令顺序访问slot, 不需要锁.</p>
+            <h2>4.B+Tree latch</h2>
+            <p>​    <strong>Probelm</strong></p>
+            <ol><li>两个进程同时修改一个节点</li><li>一个进程在split-merge, 另一个进程在遍历</li></ol>
+            <p>​    <strong>basic sloution</strong></p>
+            <p>​    定义一个<strong>safe</strong>状态: 当insertion时, the node is not full, 当deletion, the node is more than half full, 当find, 立刻达到safe状态. 当达到safe状态, release 当前和父母的锁.</p>
+            <p>• Find: Start at the root and go down, repeatedly acquire latch on the child and then unlatch parent.</p>
+            <p>• Insert/Delete: Start at the root and go down, obtaining X latches as needed. Once the child is latched, check if it is safe. If the child is safe, release latches on all its ancestors.</p>
+            <p>​    <strong>improved solution</strong></p>
+            <p>​    使用简单的spin锁影响并发, 假设split和merge很少, 可以使用下列方案:</p>
+            <p>• Find: Same algorithm as before.</p>
+            <p>• Insert/Delete: Set READ latches as if for find, go to leaf, and set WRITE latch on leaf. If the leaf is not safe, release all previous latches, and restart the transaction using the original Insert/Delete protocol.</p>
+            <p>​    <strong>leaf node scan</strong> leaf node scan十分容易导致死锁, 因为这是访问B+树的第二个方向(e.g. 一个进程在上面delete, 另一个进程在叶子层遍历)</p>
+            <p>​    ?如何锁</p>
+            <p>​    失败策略: restart访问或者等一段时间</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l9-filter/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L9.Filter</span></a><span class="pn-pos">10 / 28</span><a class="pn-link pn-next" href="../dbms-l11-sort-aggregate/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L11.Sort &amp; Aggregate</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l10-index-concurrency-control">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

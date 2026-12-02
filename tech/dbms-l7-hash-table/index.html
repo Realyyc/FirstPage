@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L7.Hash Table · yyc's blog</title>
+    <meta name="description" content="​	总的来说, 有4个地方需要data structure 管理数据:">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+            onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],macros:{'\\part':'\\partial','\\tr':'\\operatorname{tr}','\\grad':'\\nabla'}});"></script>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L7.Hash Table" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L7.Hash Table</h1>
+            <div class="post-meta">发布于 2025年8月28日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l6-memory-management/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L6.Memory Management</span></a><span class="pn-pos">7 / 28</span><a class="pn-link pn-next" href="../dbms-l8-index/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L8.Index</span></a></nav>
+            <h2>1.Data Structure in DBMS</h2>
+            <p>​    总的来说, 有4个地方需要data structure 管理数据:</p>
+            <p>​    1.Internal Meta-Data: This is data that keeps track of information about the database and the system</p>
+            <p>state.</p>
+            <p>​    2.Core Data Storage: Data structures store the actual tuples (records) in the database.</p>
+            <p>​    3.Temporary Data Structures:  The DBMS can build ephemeral(暂时的) data structures on the fly while</p>
+            <p>processing a query to speed up execution.</p>
+            <p>​    4.Table Indices: Additional data structures that help efficiently locate specific tuples.</p>
+            <p>​    3.和4.似乎一样</p>
+            <h2>2.hash table & function</h2>
+            <p><em>hash你很熟的, 下面主要说说你不熟的地方</em></p>
+            <p>​    <strong>bucket</strong> 相当于block, 里面一般可以存多个少量数据, bucket内部使用顺序查找即可.</p>
+            <p>​    数据库中一般采用<strong>closed hash</strong>闭合地址查询(对应链表的碰撞处理方法), 因为开放地址的删除很麻烦.</p>
+            <p>​    <strong>hash function</strong> 定义域比值域大很多, 所以不是单射. <strong>生日原理</strong> 即使是均匀分布, 当$\#\ of\ data &gt; 1.1\sqrt{|Table|}$, 碰撞概率大于1/2.</p>
+            <p>​    <strong>open hash</strong>, <strong>Linear Probe Hash</strong></p>
+            <p>​    <strong>Cuckoo Hashing</strong> 使用多个hash table和对应的不同hash function, 插入时计算所有的hash值, 随机选择hash值地址为空的table插入, 若所有hash值对应table都满了, 则随机移除一个table上的值, 将原值插入, 将移除值再使用一次cuckoo hash.</p>
+            <p>​    这样的插入在很少的情况下会形成环, 此时需要扩大table或者改变hash func了.</p>
+            <p>​    实践中可能仅仅使用多个hash function, 而table只有一个.</p>
+            <h2>3.dynamic hash</h2>
+            <p>​    可变动table大小的hash方法有很多: (粗鲁方法)扩大不可变table大小的hashtable并重新计算所有data的hash值, closed hash通过链表也算可变动大小.</p>
+            <p>​    下面介绍两个不平凡的dynamic hash.</p>
+            <h3>3.1.extendable hashing</h3>
+            <p>​    <strong>hash函数</strong>计算出的hash值有32位之多, 但仅仅使用指定的前 $i$ 位, 后面逐渐增加</p>
+            <p>​    hash值得到的是<strong>bucket address table</strong>的下标, 还要再通过bucket address table映射到数据所在的bucket (这个不是extendable hash的特性, 一旦使用bucket都得有), extendable hash的特性在于, bucket一开始只有一个(所有bucket address table项都指向同一个bucket), 后面逐渐增加.</p>
+            <img src="截屏2025-08-28 16.34.50.png" alt="截屏2025-08-28 16.34.50" style="zoom: 33%;" loading="lazy" decoding="async">
+            <p>​    <strong>insert</strong>阶段有2种增加bucket的方法: 1.有多个bucket address table项指向同一个带插入bucket, 此时只要新增一个bucket, 将bucket address table项指向新的bucket, 原bucket的data需要全部重新映射. 2.仅有一个bucket address table项指向一个带插入bucke, 此时需要增加 $i$ 的大小, 将所有bucket address table项一分为二, 其他项只需要继承原有的值, 仅要插入的部分要新增bucket并重新映射.</p>
+            <p>​    <strong>delete</strong>的方法呼之欲出, 不断删除空闲的bucket, 当bucket address table空的项达到一半时减少 $i$ .</p>
+            <h3>3.2.linear hash</h3>
+            <p>​    insert出现overflow时, 扩大地址并使用一个新的hash函数, 原hash函数保留, 原data仅在被split pointer指向的位置需要重新映射, 当寻找data时同时使用多个hash函数查找.</p>
+            <p>​    split pointer指向起始位置, 在overflow发生时开始增加, 直到成功split一个bucket.</p>
+            <p>​    更多的细节omitted.</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l6-memory-management/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L6.Memory Management</span></a><span class="pn-pos">7 / 28</span><a class="pn-link pn-next" href="../dbms-l8-index/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L8.Index</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l7-hash-table">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L17.Two-Phase Locking · yyc's blog</title>
+    <meta name="description" content="​	注意, serializability需要我们知道所有未来的行为, 但我们仍需要lock来保证transaction执行的正确性(tra…">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L17.Two-Phase Locking" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L17.Two-Phase Locking</h1>
+            <div class="post-meta">发布于 2025年9月26日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l16-transaction-concurrency-control-theory/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L16.Transaction Concurrency Control Theory</span></a><span class="pn-pos">17 / 28</span><a class="pn-link pn-next" href="../dbms-l18-timestamp-ordering-concurrency-control/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L18.Timestamp Ordering Concurrency Control</span></a></nav>
+            <h2>1.Transaction Locks</h2>
+            <p>​    注意, serializability需要我们知道所有未来的行为, 但我们仍需要lock来保证transaction执行的正确性(transaction必须要lock).</p>
+            <p>​    <strong>lock vs latch</strong> B+Tree使用当前节点和父亲节点的latch保护访问, 而当transaction进行leaf scan, 就需要调用整棵树的lock.</p>
+            <p>​    <strong>两种lock</strong>: 1.shared lock(读lock), 2.exclusive lock(写lock)</p>
+            <img src="image-20250926094814416.png" alt="image-20250926094814416" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>lock table</strong>, <strong>concurrency control protocol</strong>.</p>
+            <h2>2.Two-phase lock</h2>
+            <p>​    2pl是一种Concurrency Control Protocol</p>
+            <p>​    <strong>Growing Shrinking phase</strong>: 在一个Transaction过程中, 多个线程全部locks只能先增加后减少, 这样可以保证无环.</p>
+            <img src="image-20250926214747259.png" alt="image-20250926214747259" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>e.g.</strong> 前两个X-LOCK是growing phase, 后两个UNLOCK是shrinking phase.</p>
+            <img src="image-20250926215007679.png" alt="image-20250926215007679" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>缺点: cascading aborts</strong> 当一个transaction abort, 另一个有依赖关系的transaction的所有行为回退.</p>
+            <img src="image-20250927093044165.png" alt="image-20250927093044165" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>Strong Strict Two-Phase Locking</strong> A schedule is strict if any value written by a transaction is never read or overwritten by another transaction until the first transaction commits. 可以消除cascading aborts, 但总体性能更加受限.</p>
+            <p>​    <strong>总结</strong></p>
+            <img src="image-20250927093447751.png" alt="image-20250927093447751" style="zoom:50%;" loading="lazy" decoding="async">
+            <h2>3.Deadlock Handling</h2>
+            <p>​    一个deadlock就是transaction形成了依赖环, 相互等待对方的锁释放.</p>
+            <blockquote><p><strong>复习-OS死锁处理</strong></p>
+            <p>一共有3种策略:</p>
+            <p>预防: 在编写过程中遵守某种规则</p>
+            <p>避免: 安全序列, allow, need计算</p>
+            <p>检测: 资源有向图</p></blockquote>
+            <h3>3.1.Deadlock Detection</h3>
+            <p>​    构建一个有向图(当transaction T1正在等待T2的锁, 则T1 node指向T2), 不断检测图中是否有环(通过一个background thread, 检测的频率和性能是一个tradeoff)</p>
+            <p>​    当检测到deadlock, 选择一个"victim" restart or abort. 可以通过一些状态选择合适的victim: age、progress、#of item、#of transaction need、#of times transaction has been restart(防止饥饿)</p>
+            <p>​    victim abort后决定roll back多远.????</p>
+            <h3>3.2.Deadlock Prevention</h3>
+            <p>​    遏制死锁的出现, 一旦有进程要求等待另一个进程的锁, 立刻kill one of them, 有两种策略:</p>
+            <p>​    <strong>Wait-Die</strong> abort 低优先级的进程</p>
+            <p>​    <strong>Wound-Wait</strong> abort 高优先级的进程</p>
+            <h2>4.Lock Granularities</h2>
+            <p>​    当一个进程需要访问1 billion tuple 需要获得1 billion 个锁, 或者访问1个值却获得整个table的锁.</p>
+            <p>​    使用<strong>lock hierarchy</strong>解决此问题:</p>
+            <ol><li>Database level (Slightly Rare)</li></ol>
+            <ol><li>Table level (Very Common)</li></ol>
+            <ol><li>Page level (Common)</li></ol>
+            <ol><li>Tuple level (Very Common)</li></ol>
+            <ol><li>Attribute level (Rare)</li></ol>
+            <p>​    当一个进程在使用一个tuple level的锁时, 对应的page level的锁将不能被使用</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l16-transaction-concurrency-control-theory/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L16.Transaction Concurrency Control Theory</span></a><span class="pn-pos">17 / 28</span><a class="pn-link pn-next" href="../dbms-l18-timestamp-ordering-concurrency-control/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L18.Timestamp Ordering Concurrency Control</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l17-two-phase-locking">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

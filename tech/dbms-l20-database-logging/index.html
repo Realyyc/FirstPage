@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L20.Database Logging · yyc's blog</title>
+    <meta name="description" content="​	当Crash发生时, MEM中的已经被committed的但还没来得及flush to disk的data会被丢失. 这会造成已经成功c…">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+            onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],macros:{'\\part':'\\partial','\\tr':'\\operatorname{tr}','\\grad':'\\nabla'}});"></script>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L20.Database Logging" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L20.Database Logging</h1>
+            <div class="post-meta">发布于 2025年9月30日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l19-multiversion-concurrent-control/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L19.Multiversion Concurrent Control</span></a><span class="pn-pos">20 / 28</span><a class="pn-link pn-next" href="../dbms-l21-database-recovery/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L21.Database Recovery</span></a></nav>
+            <h2>1.Crash Recovery</h2>
+            <p>​    当Crash发生时, MEM中的已经被committed的但还没来得及flush to disk的data会被丢失. 这会造成已经成功commit的data消失的问题.</p>
+            <p>​    两个主要的额外的东西:</p>
+            <ol><li>运行时额外的工作为了准备failure</li><li>failure发生时进行的处理工作</li></ol>
+            <p>​    两种主要的方法:</p>
+            <ol><li><strong>UNDO</strong> 将还未完成的(即还没有commit的)transaction的影响消除</li><li><strong>REDO</strong> 重新apply已经commit的data的作用</li></ol>
+            <h3>1.1.Buffer Pool Management Policies</h3>
+            <p>​    <strong>steal policy</strong> STEAL: 允许override uncommitted data</p>
+            <p>​    <strong>force policy</strong> FORCE: commit之前必须已经写入disk</p>
+            <p>​    <strong>e.g.</strong> 由于写入磁盘以page为单位, $T_2$ commit时会顺便把正在同一个page操作的 $T_1$的数据也写入磁盘, 这样就会STEAL了.</p>
+            <img src="image-20250930163405910.png" alt="image-20250930163405910" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    NO-STEAL + FORCE是最trivial的方法, 不需要undo和redo</p>
+            <h2>2.Shadow Paging</h2>
+            <p>​    NO-STEAL+FORCE</p>
+            <p>​    在MEM复制一份page table, 在shadow page table上进行transaction, 对需要修改的页面在disk重新开一块block写入.</p>
+            <p>​    commit时只需要将master ptr指向shadow page table, 原table中修改的disk block回收.</p>
+            <img src="image-20250930151342869.png" alt="image-20250930151342869" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​</p>
+            <p>​    <strong>Undo</strong>: 将所有shadowpage移除</p>
+            <p>​    <strong>Redo</strong>: no need</p>
+            <p>​    <strong>缺点</strong> 多个transaction write很慢, commit花销大, disk变得碎片化</p>
+            <p>​    <strong>SQLite 实现</strong> 另一个版本:</p>
+            <img src="image-20250930152136984.png" alt="image-20250930152136984" style="zoom:50%;" loading="lazy" decoding="async">
+            <h2>3.Write-Ahead Log</h2>
+            <p>​    STEAL+NO-FORCE</p>
+            <p>​    WAL Buffer 关键在于在commit时拥有足够的信息恢复正常状态, 只要记录所有的更改即可</p>
+            <img src="image-20250930163001845.png" alt="image-20250930163001845" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>优点</strong> commit开销小, 磁盘不会像shadow page那样碎片化(shadow page的缺点)</p>
+            <h3>3.1.比较</h3>
+            <img src="image-20250930163842145.png" alt="image-20250930163842145" style="zoom:50%;" loading="lazy" decoding="async">
+            <h3>3.2.Logging Schemes</h3>
+            <p>​    <strong>Physical</strong> 记录物理上每个byte的变化</p>
+            <p>​    <strong>Logical</strong> 记录指令</p>
+            <p>​    <strong>Physiological</strong> 记录物理上每个byte的变化, 但根据page内部的数据结构</p>
+            <img src="image-20250930163940511.png" alt="image-20250930163940511" style="zoom:50%;" loading="lazy" decoding="async">
+            <h3>3.3.check point</h3>
+            <p>​    在CHECKPOINT适时地真正提交, 需要暂停transaction, 将CHECKPOINT之前已经commit的data apply到disk中.</p>
+            <img src="image-20251001093550253.png" alt="image-20251001093550253" style="zoom:50%;" loading="lazy" decoding="async">
+            <h3>3.4.Change Data Capture</h3>
+            <p>​    WAL不仅用于recovery, 由于其记录修改信息的本质, 还可以用于distributed DB.</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l19-multiversion-concurrent-control/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L19.Multiversion Concurrent Control</span></a><span class="pn-pos">20 / 28</span><a class="pn-link pn-next" href="../dbms-l21-database-recovery/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L21.Database Recovery</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l20-database-logging">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

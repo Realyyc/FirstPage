@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L23.Distributed OLTP DB · yyc's blog</title>
+    <meta name="description" content="OLTP vs. OLAP 前者是耗时短的多次重复的read/write transaction, 后者是耗时很长的read-only请求">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+            onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],macros:{'\\part':'\\partial','\\tr':'\\operatorname{tr}','\\grad':'\\nabla'}});"></script>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L23.Distributed OLTP DB" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L23.Distributed OLTP DB</h1>
+            <div class="post-meta">发布于 2025年10月3日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l22-distributed-database-introduction/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L22.Distributed Database Introduction</span></a><span class="pn-pos">23 / 28</span><a class="pn-link pn-next" href="../dbms-l24-distributed-olap-db/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L24.Distributed OLAP DB</span></a></nav>
+            <p><strong>OLTP vs. OLAP</strong> 前者是耗时短的多次重复的read/write transaction, 后者是耗时很长的read-only请求</p>
+            <p><strong>如何commit</strong> 我们需要让整个分布式DB表现的像一个DB</p>
+            <img src="image-20251003092308229.png" alt="image-20251003092308229" style="zoom:50%;" loading="lazy" decoding="async">
+            <p><strong>assumption</strong> node are friendly(commit之后除非failure发生, 否则不会改变, 我们可以很大程度信任其他node)</p>
+            <h2>1.Replication</h2>
+            <h3>1.1.Primary & Multi-Primary Replica</h3>
+            <p>​    所有update来到primary replica, 一些可以接受延迟更新的read来到一般的replca上, primary replica需要传播update给replica. (大部分系统使用这个)</p>
+            <img src="image-20251003095403764.png" alt="image-20251003095403764" style="zoom: 33%;" loading="lazy" decoding="async">
+            <h3>1.2.# of node</h3>
+            <p>​    安全考虑</p>
+            <h3>1.3.propagation scheme</h3>
+            <p>​    <strong>synchronous/asynchronous</strong> 前者的primary节点需要等待子节点的flush ack再返回ack, 后者不需要等待.</p>
+            <p>​    后者可能造成数据丢失.</p>
+            <img src="image-20251003100046269.png" alt="image-20251003100046269" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>Propagate Timing(Continuous/On commit)</strong> Continuous在log发送primary replica时就立刻传发到replica, 而后者等待所有log收齐后再转发.</p>
+            <p>​    前者在abort时需要对转发的replica做undo.</p>
+            <p>​    <strong>Active/Passive</strong> Active-passive指通常的情况, 即transaction在一个节点执行再propagate到其他节点, 而Active-Active指transaction在多个replica节点同时工作, 最后检查大家是否结束. 执行的地点问题.</p>
+            <p>​    后者可以节省data propagate的花销, 但总体的开销大小比较需要视情况而定.</p>
+            <h2>2.Atomic Commit Protocol</h2>
+            <p>​    控制一个合适的commit的顺序. 注意Read Transaction最后也有commit.</p>
+            <h3>2.1.Two-Phase Commit</h3>
+            <p>​    coordinator给所有相关的节点发送信息, 相关节点回信息:</p>
+            <p>​    prepared消息用于检查是否可以commit, 返回OK, commit消息命令执行transaction, 再返回的OK用于协调下一次commit.</p>
+            <div class="math-display">$$commit\ request\rightarrow prepared\rightarrow OK \rightarrow commit \rightarrow OK \rightarrow success$$</div>
+            <img src="image-20251003114144914.png" alt="image-20251003114144914" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    只要一个abort, coordinator立刻返回abort.</p>
+            <div class="math-display">$$commit\ request \rightarrow prepared \rightarrow abort \rightarrow abort$$</div>
+            <p>​    <strong>recovery</strong> 信息发送也会使用一个WAL table记录, 当crash发生时, 根据log执行到哪个阶段进行一个确认, 再做下一步.</p>
+            <p>​    当coordinator crash: participant需要决定做一些事after timeout, 此时system无法访问</p>
+            <p>​    当participant crash: coordinate</p>
+            <p>​    <strong>prepare voting 优化(rare)</strong> 当transaction的最后一个query分发到一个节点上时, 节点顺便返回OK or abort</p>
+            <p>​    <strong>Early Acknowledgement after Prepare 优化(normal)</strong> coordinator在收到prepared的OK后就立刻发送success给server.</p>
+            <h3>2.2.Paxos</h3>
+            <p>​    proposer, acceptor,允许一些节点离线, 只要投票比较多就可以commit</p>
+            <img src="image-20251003114313777.png" alt="image-20251003114313777" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    允许多个commit同时进行</p>
+            <img src="image-20251003114336765.png" alt="image-20251003114336765" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>Multi-Paxon</strong> 在一个paxon组选举一个leader跳过proposal阶段, 防止无尽的proposal没有一个commit.</p>
+            <h3>2.3.Cap Theorem</h3>
+            <p>​    <strong>Thm</strong> it is impossible for a distributed system to always be Consistent, Available, and Partition Tolerant.</p>
+            <p>​    Consistent: 保持正确的版本</p>
+            <p>​    Available: DB仍然可以访问即使一些节点离线</p>
+            <p>​    Partition Tolerant: 无法通信, 各自选举自己的primary node, 各自commit, 当恢复通信后能正常工作. (现代系统出现无法通信错误后会直接停机)</p>
+            <p>​    <strong>PACELC Theorem</strong> omitted</p>
+            <p>​</p>
+            <p>​</p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l22-distributed-database-introduction/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L22.Distributed Database Introduction</span></a><span class="pn-pos">23 / 28</span><a class="pn-link pn-next" href="../dbms-l24-distributed-olap-db/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L24.Distributed OLAP DB</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l23-distributed-oltp-db">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

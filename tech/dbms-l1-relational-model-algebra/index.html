@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L1.Relational model &amp; algebra · yyc's blog</title>
+    <meta name="description" content="动机 database manage system(DBSM) manage database, database is a bounch …">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+            onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],macros:{'\\part':'\\partial','\\tr':'\\operatorname{tr}','\\grad':'\\nabla'}});"></script>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L1.Relational model &amp; algebra" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L1.Relational model &amp; algebra</h1>
+            <div class="post-meta">发布于 2025年8月4日 | 分类: DataBase</div>
+            <nav class="prev-next"><span class="pn-link"></span><span class="pn-pos">1 / 28</span><a class="pn-link pn-next" href="../dbms-l2-modern-sql/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L2.Modern SQL</span></a></nav>
+            <p><strong>动机</strong> database manage system(DBSM) manage database, database is a bounch of data, database system is file system, SQLite</p>
+            <p>​    当数据缺失, 增删查改, 多线程同时访问, 系统崩溃</p>
+            <p>​    <strong>Rmk</strong> 被研究最多的application, 媲美OS</p>
+            <p>​    <strong>data models</strong>: is a collection of concepts for describing the data in database, Relational database models 是主流</p>
+            <p>​    <strong>schema</strong> is a description of a particular collection of data based on a data model</p>
+            <p>​    <strong>history</strong> codasyl -&gt; relational model</p>
+            <h2>1.relational model</h2>
+            <p>​    <strong>relational model</strong>  a database abstraction based on relations to avoid maintenance overhead, with this:</p>
+            <p>​    <strong>structure</strong></p>
+            <img src="image-20250804151231718.png" alt="image-20250804151231718" style="zoom: 33%;" loading="lazy" decoding="async">
+            <p>​    与OS的文件系统几乎一摸一样, external schema 实现一些 virtual 功能.</p>
+            <p>​    <strong>tuple</strong> is a set of attribute values (also known as its domain) in the relation</p>
+            <p>​    <strong>relation</strong> n-ary relation = n 列 table, 本门课程的relation=table</p>
+            <p>​    <strong>primary key</strong> 可以uniquely identify a single tuple</p>
+            <p>​    <strong>foreign key reference</strong> an attribute from one relation maps to a tuple in another relation.</p>
+            <p>​    <strong>constrain</strong> is a user-defined condition that must hold for any instance of the database.</p>
+            <p>​    <strong>DML</strong> (data manipulation languages): procedural (relational algebra), non-procedural(relational calculus)</p>
+            <h2>2.relational algebra</h2>
+            <p>​    给定集合与集合中的tuple</p>
+            <p>​    <strong>select</strong> $\sigma_{predicate}(R)$, 依据predicate将table中满足条件的tuple拿出来</p>
+            <p>​    <strong>projection</strong> $\pi_{A_1, A_2,...}(R)$, 调整attribute顺序</p>
+            <p>​    <strong>union</strong> $R ∪ S$, 合并表格, 只在两个table有相同的attribute时才能用</p>
+            <p>​    <strong>Intersection</strong> $R∩S$, 只在两个table有相同的attribute时才能用</p>
+            <p>​    <strong>difference</strong> $R-S$ 删掉R中所有在S中出现的tuple</p>
+            <p>​    <strong>product</strong> $R\times S$ 笛卡尔积, 输出的表格行数量$\#=\#_R\cdot\#_S $</p>
+            <p>​    <strong>join</strong> 找出指定attribute相同的行</p>
+            <p>​    <strong>prop(运算可交换)</strong></p>
+            <h2>3.other data model</h2>
+            <p>​    <strong>document data model</strong> json</p>
+            <p>​    <strong>vector data model</strong> 将tuple下标变成vector embedding, 可以进行模糊的语义搜索</p>
+            <nav class="prev-next"><span class="pn-link"></span><span class="pn-pos">1 / 28</span><a class="pn-link pn-next" href="../dbms-l2-modern-sql/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L2.Modern SQL</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l1-relational-model-algebra">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

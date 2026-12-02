@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" content="scripts/build_tech.py">
+    <title>L9.Filter · yyc's blog</title>
+    <meta name="description" content="A filter is a data structure that answers set membership queries (does…">
+    <link rel="icon" href="../../images/opt/icon-64.png">
+    <link rel="stylesheet" href="../../assets/style.css">
+
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">yyc's blog</div>
+            <ul class="nav-links">
+                <li><a href="../../index.html" class="nav-link">首页</a></li>
+                <li><a href="../" class="nav-link active">技术分享</a></li>
+                <li><a href="../../daily/" class="nav-link">日常分享</a></li>
+                <li><a href="../../about/" class="nav-link">关于我</a></li>
+            </ul>
+            <div class="menu-toggle">☰</div>
+        </nav>
+    </header>
+
+    <div class="headimage">
+        <img src="../../images/opt/wolf-banner.jpg" alt="L9.Filter" decoding="async" fetchpriority="high">
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="container">
+        <article class="article">
+            <h1 class="article-title">L9.Filter</h1>
+            <div class="post-meta">发布于 2025年8月31日 | 分类: DataBase</div>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l8-index/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L8.Index</span></a><span class="pn-pos">9 / 28</span><a class="pn-link pn-next" href="../dbms-l10-index-concurrency-control/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L10.Index Concurrency Control</span></a></nav>
+            <p>A <strong>filter</strong> is a data structure that answers set membership queries (does this element exist in the set?). If we know an element is not in a set, we save time finding it in the set while it does not exist.</p>
+            <h2>1.Bloom filter</h2>
+            <p>​    <strong>Bloom filter</strong> 借用hash的方法判断数据是否存在: 使用一个bitmap, 插入就是将hash值对应的bit设为1, 查找存在就返回hash值对应的bit.</p>
+            <p>​    这是一种不能保证结果的方法: 可能会返回false positive(错误的存在), 但不会返回false negative(错误的不存在), 即返回的不存在一定是真的.</p>
+            <p>​    可以使用多个hash, 当多个hash值的bitmap同时为真时判定存在.</p>
+            <p>​    <strong>delete</strong>不能实现.</p>
+            <p>​    <strong>优化</strong>: counting bloom filter( delete可以实现), cuckoo filter( fingerprint??)...</p>
+            <h2>2.skip list</h2>
+            <p>​    A <strong>Skip List</strong> it uses multiple levels of linked lists to skip some nodes and thus traverse faster.</p>
+            <img src="image-20250831180300457.png" alt="image-20250831180300457" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>find</strong> 使用两个指针相邻遍历每一层, 当值位于两指针之间时跳到下一层</p>
+            <p>​    <strong>insert</strong> 从底层开始抛硬币决定该值在哪个层次, 随后该层次以下的层次都需要添加该数据. 插入时使用Swap指令可以不需要调用latch.</p>
+            <p>​    <strong>delete</strong> 先标记为delete, reader直接进行忽略, 合适的时候再从上到下删去</p>
+            <p>​    <strong>优缺点</strong>: 比起B+树不需要进行rebalance, 但reverse search很麻烦.</p>
+            <h2>3.Trie(字典树)</h2>
+            <p>​    使用B+树判断存在性有很多浪费, 每一层都耗费一个MEM buffer pool.</p>
+            <p>​    因此, 使用特殊的树——<strong>字典树</strong>使用类似哈夫曼树的方法, 先将插入数据变成一串01, 再放到可以表示01的二叉树中, 不存在的数据指针指向NULL, 存在则直接指向原数据.</p>
+            <p>​    <strong>e.g.</strong></p>
+            <img src="image-20250901152604258.png" alt="image-20250901152604258" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    上面这颗树表示了3个数据: 0001010, 0011001, 0011111</p>
+            <p>​    <strong>compression</strong> 1.将01部分去掉, 2.将重复没有额外数据的字节点去掉, 直接指向已有的数据. 这两步后可以得到上图中最右边的树.</p>
+            <h2>4.Inverted Index</h2>
+            <p>​    上述index均没有实现关键词搜索, 例如给出所有带“meow”的wiki page.</p>
+            <p>​    <strong>Lucene Implementation</strong> a rolling sum of the weights will eventually give the exact position the entry is stored in the mapping.????</p>
+            <img src="image-20250901154500716.png" alt="image-20250901154500716" style="zoom:50%;" loading="lazy" decoding="async">
+            <p>​    <strong>PostgreSQL Implementation</strong> B+Tree...???</p>
+            <h2>5.Vector Index</h2>
+            <p>​    inverted index不能进行语义搜索.</p>
+            <p>​    使用深度学习得到embedding, 用邻居法寻找相关要求.</p>
+            <p>​    <strong>Inverted File</strong></p>
+            <p>​    <strong>Navigable Small Worlds</strong></p>
+            <nav class="prev-next"><a class="pn-link pn-prev" href="../dbms-l8-index/"><span class="pn-dir">← 上一篇</span><span class="pn-title">L8.Index</span></a><span class="pn-pos">9 / 28</span><a class="pn-link pn-next" href="../dbms-l10-index-concurrency-control/"><span class="pn-dir">下一篇 →</span><span class="pn-title">L10.Index Concurrency Control</span></a></nav>
+            <p class="article-back"><a class="read-more" href="../#a-dbms-l9-filter">← 返回技术分享</a></p>
+        </article>
+    </div>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-left">
+                <div class="footer-logo">yyc's blog</div>
+                <div class="footer-copy">© <span id="year"></span></div>
+            </div>
+            <div class="footer-links">
+                <a href="mailto:yyc114@qq.com">联系我</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 设置页脚年份
+        (function(){
+            const y = new Date().getFullYear();
+            const el = document.getElementById('year');
+            if (el) el.textContent = y;
+        })();
+    </script>
+
+    <script src="../../assets/site.js"></script>
+
+    <script>
+        // 导航栏切换功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const menuToggle = document.querySelector('.menu-toggle');
+            const navLinksContainer = document.querySelector('.nav-links');
+
+            menuToggle.addEventListener('click', function() {
+                navLinksContainer.classList.toggle('active');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 &&
+                    !e.target.closest('.nav-links') &&
+                    !e.target.closest('.menu-toggle')) {
+                    navLinksContainer.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
